@@ -13,7 +13,7 @@ namespace RollOfTheScout
     /// 方案 B「仅主机安装即可游玩」职业模组入口。
     /// 主机执行完整职业逻辑；装有主模组的客机另通过共用组件处理本机残魂宝石结算。
     /// </summary>
-    [BepInPlugin(Guid, "RollOfTheScout", "1.1.2")]
+    [BepInPlugin(Guid, "RollOfTheScout", "1.2.0")]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.peakmodding.RollOfTheScout";
@@ -26,60 +26,367 @@ namespace RollOfTheScout
         private Harmony _harmony;
 
         /// <summary>
-        /// 当前配置文件结构的版本标记。**每次改动 Section / Key 结构时都要改这个值**：
-        /// 标记不一致时，旧 cfg 会被备份（.old-时间戳）并删除，由 BepInEx 重新生成默认文件。
+        /// 本次运行模组的**正式版本号**（取自 BepInEx 插件信息，例如 <c>1.2.0</c>）。
+        ///
+        /// 配置迁移**只按正式发布版本比对**，不使用开发过程中的批次号：
+        /// 玩家是按版本号更新的，同一版本内部的分批实装 / 测试改动不属于玩家的「本次更新内容」。
         /// </summary>
-        private const string ConfigRevision = "2026-11-02-trickster-1";
+        private string CurrentVersion
+        {
+            get
+            {
+                try
+                {
+                    return Info != null && Info.Metadata != null && Info.Metadata.Version != null
+                        ? Info.Metadata.Version.ToString()
+                        : "0.0.0";
+                }
+                catch
+                {
+                    return "0.0.0";
+                }
+            }
+        }
 
         /// <summary>
-        /// 自动清理「旧结构」配置文件（在第一次 Bind 之前调用才有效：BepInEx 的 ConfigFile 是惰性加载的）。
-        /// 备份而非直接丢弃，便于用户对照旧值。
+        /// 配置默认值迁移（在 <see cref="ModConfig.Initialize"/> 之后调用）。
+        ///
+        /// 目标语义（与用户约定）：
+        /// · **本次版本更新中默认值发生变化的键** → 强制重置为新版默认值；
+        /// · **默认值未变化的键** → 完全继承上一版配置文件中的数值（无论玩家是否手动改过）；
+        /// · 新增键由 BepInEx 自然补默认值；已删除 / 改名的旧键留在文件里，不影响运行。
+        ///
+        /// 「上一版」= 玩家**上次实际运行的正式版本**：
+        /// 1. 有 <c>.defaults</c> 快照（1.2.0 起写入，首行带版本号）→ 直接与该版本默认值逐键比较；
+        /// 2. 没有快照（从 1.1.x / 1.0.x 升级）→ 读取旧机制留下的 <c>.cfg.rev</c> 批次标记，
+        ///    按 <see cref="LegacyChangedKeys"/> 选择「该版本 → 当前版本」的默认值变化集合。
+        ///    例如 1.1.1 直升 1.2.0 与 1.1.2 直升 1.2.0 使用不同的集合。
+        /// 3. 跳过中间版本（如 1.1.1 → 1.2.0）时，同样按玩家实际持有的版本比对，无需逐版升级。
         /// </summary>
-        private static void ResetOutdatedConfig(BepInEx.Configuration.ConfigFile config)
+        private void MigrateConfigDefaults(BepInEx.Configuration.ConfigFile config, bool hadConfigFile)
         {
             try
             {
-                string path = config != null ? config.ConfigFilePath : null;
+                if (config == null) return;
+                string path = config.ConfigFilePath;
                 if (string.IsNullOrEmpty(path)) return;
 
-                string marker = path + ".rev";
-                string rev = System.IO.File.Exists(marker)
-                    ? System.IO.File.ReadAllText(marker).Trim()
-                    : null;
+                string version = CurrentVersion;
+                string snapshotPath = path + ".defaults";
+                string markerPath = path + ".rev";
 
-                if (!System.IO.File.Exists(path))
+                // 旧机制（≤1.1.2）在 .cfg.rev 里写的是开发批次号，用于识别玩家上次运行的正式版本。
+                string legacyMarker = null;
+                try
                 {
-                    // 首次运行：先写标记，避免下次启动把刚生成的新配置当成旧配置删掉。
-                    System.IO.File.WriteAllText(marker, ConfigRevision);
-                    return;
+                    if (System.IO.File.Exists(markerPath))
+                    {
+                        legacyMarker = System.IO.File.ReadAllText(markerPath).Trim();
+                    }
+                }
+                catch
+                {
+                    // 标记不可读时按「未知旧版」处理
                 }
 
-                if (string.Equals(rev, ConfigRevision, System.StringComparison.Ordinal)) return;
+                bool hasSnapshot = System.IO.File.Exists(snapshotPath);
+                string snapshotVersion = null;
+                var previousDefaults = new Dictionary<string, string>(System.StringComparer.Ordinal);
+                if (hasSnapshot)
+                {
+                    bool first = true;
+                    foreach (string line in System.IO.File.ReadAllLines(snapshotPath))
+                    {
+                        if (first)
+                        {
+                            first = false;
+                            const string header = "#version\t";
+                            if (line.StartsWith(header, System.StringComparison.Ordinal))
+                            {
+                                snapshotVersion = line.Substring(header.Length).Trim();
+                                continue;
+                            }
+                        }
+                        string[] parts = line.Split('\t');
+                        if (parts.Length != 3) continue;
+                        try
+                        {
+                            previousDefaults[parts[0] + "\t" + parts[1]] =
+                                System.Text.Encoding.UTF8.GetString(System.Convert.FromBase64String(parts[2]));
+                        }
+                        catch
+                        {
+                            // 单行损坏不影响其余键
+                        }
+                    }
+                }
 
-                string backup = path + ".old-" + System.DateTime.Now.ToString("yyyyMMdd-HHmmss");
-                System.IO.File.Move(path, backup);
-                System.IO.File.WriteAllText(marker, ConfigRevision);
-                Log.LogWarning(
-                    $"[RollOfTheScout] 配置文件结构已更新，旧配置已备份为 {System.IO.Path.GetFileName(backup)}，"
-                    + "并将重新生成包含固定中英双语键名 / 注释的默认配置。");
+                // 决定比对来源：
+                //   null 集合 + compareSnapshot=false → 不迁移（首次安装 / 同一正式版本）
+                bool compareSnapshot = false;
+                HashSet<string> legacyIds = null;
+                string source;
+
+                if (!hadConfigFile)
+                {
+                    source = "首次安装（无旧配置）";
+                }
+                else if (hasSnapshot && previousDefaults.Count > 0)
+                {
+                    if (string.Equals(snapshotVersion, version, System.StringComparison.Ordinal))
+                    {
+                        source = $"同一正式版本 {version}（不迁移，仅刷新快照）";
+                    }
+                    else
+                    {
+                        compareSnapshot = true;
+                        source = snapshotVersion == null
+                            ? "无版本快照（按快照内容比对）"
+                            : $"快照版本 {snapshotVersion} → {version}";
+                    }
+                }
+                else if (string.Equals(legacyMarker, version, System.StringComparison.Ordinal))
+                {
+                    source = $"同一正式版本 {version}（不迁移，仅刷新快照）";
+                }
+                else
+                {
+                    legacyIds = ResolveLegacyChangedIds(legacyMarker);
+                    source = legacyMarker == null
+                        ? $"未知旧版 → {version}（按全部历史变化处理）"
+                        : $"旧版批次 {legacyMarker} → {version}";
+                }
+
+                int forced = 0;
+                foreach (var def in config.Keys)
+                {
+                    var entry = config[def];
+                    if (entry == null) continue;
+
+                    string key = def.Section + "\t" + def.Key;
+                    string currentDefault =
+                        BepInEx.Configuration.TomlTypeConverter.ConvertToString(entry.DefaultValue, entry.SettingType);
+
+                    bool changed = false;
+                    if (compareSnapshot)
+                    {
+                        if (previousDefaults.TryGetValue(key, out string oldDefault))
+                        {
+                            changed = !string.Equals(oldDefault, currentDefault, System.StringComparison.Ordinal);
+                        }
+                    }
+                    else if (legacyIds != null)
+                    {
+                        changed = legacyIds.Contains(key);
+                    }
+
+                    if (!changed) continue;
+
+                    entry.BoxedValue = entry.DefaultValue;
+                    forced++;
+                    Log.LogInfo(
+                        $"[RollOfTheScout] 配置默认值已更新并重置：{def.Section} / {def.Key} = {currentDefault}");
+                }
+
+                // 写入/更新「当前版本默认值」快照，供下一次正式版本更新比较
+                var sb = new System.Text.StringBuilder();
+                sb.Append("#version\t").Append(version).Append('\n');
+                foreach (var def in config.Keys)
+                {
+                    var entry = config[def];
+                    if (entry == null) continue;
+                    string value =
+                        BepInEx.Configuration.TomlTypeConverter.ConvertToString(entry.DefaultValue, entry.SettingType)
+                        ?? string.Empty;
+                    sb.Append(def.Section).Append('\t').Append(def.Key).Append('\t')
+                      .Append(System.Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(value))).Append('\n');
+                }
+
+                string snapshot = sb.ToString();
+                if (!hasSnapshot || System.IO.File.ReadAllText(snapshotPath) != snapshot)
+                {
+                    System.IO.File.WriteAllText(snapshotPath, snapshot, new System.Text.UTF8Encoding(false));
+                }
+                // 标记改为正式版本号，后续启动即可直接按版本号判断
+                if (!string.Equals(legacyMarker, version, System.StringComparison.Ordinal))
+                {
+                    System.IO.File.WriteAllText(markerPath, version);
+                }
+
+                if (forced > 0)
+                {
+                    config.Save();
+                    Log.LogWarning(
+                        $"[RollOfTheScout] 配置迁移完成（{source}）：{forced} 项默认值发生变化并已强制重置，"
+                        + "其余配置保持上一版数值不变。");
+                }
             }
             catch (System.Exception e)
             {
-                // 清理失败不影响启动：BepInEx 仍会以旧文件运行（新键自动补默认值）。
-                Log.LogWarning($"[RollOfTheScout] 检查旧配置文件失败（已忽略）：{e.Message}");
+                // 迁移失败不影响启动：BepInEx 仍按当前文件运行
+                Log.LogWarning($"[RollOfTheScout] 配置默认值迁移失败（已忽略）：{e.Message}");
             }
         }
+
+        /// <summary>
+        /// 把旧版批次标记解析成「相对当前正式版本，默认值发生过变化的键」。
+        ///
+        /// 键用**中文分区 + 中文键名**书写（与 Config.cs 的 BindL 参数一致），
+        /// 运行时再经 <see cref="ConfigLocalization.Section"/> / <see cref="ConfigLocalization.Key"/>
+        /// 转成实际写入 cfg 的双语名——Section / Key 是固定双语（英文在前、中文在后），
+        /// 因此不能直接用中文名去匹配 <c>config.Keys</c>。
+        ///
+        /// 未知标记（玩家删除过 .cfg.rev，或版本比 1.0.7 还早）→ 取全部历史变化的并集，
+        /// 宁可多重置（约 20 项），也不让旧默认值残留。
+        /// </summary>
+        private static HashSet<string> ResolveLegacyChangedIds(string legacyMarker)
+        {
+            var ids = new HashSet<string>(System.StringComparer.Ordinal);
+
+            string[] pairs;
+            if (!string.IsNullOrEmpty(legacyMarker)
+                && LegacyChangedKeys.TryGetValue(legacyMarker, out string[] known))
+            {
+                pairs = known;
+            }
+            else
+            {
+                var all = new List<string>();
+                foreach (var kv in LegacyChangedKeys) all.AddRange(kv.Value);
+                pairs = all.ToArray();
+            }
+
+            foreach (string pair in pairs)
+            {
+                int tab = pair.IndexOf('\t');
+                if (tab <= 0) continue;
+                string zhSection = pair.Substring(0, tab);
+                string zhKey = pair.Substring(tab + 1);
+                try
+                {
+                    ids.Add(ConfigLocalization.Section(zhSection) + "\t"
+                            + ConfigLocalization.Key(zhSection, zhKey));
+                }
+                catch
+                {
+                    ids.Add(pair);
+                }
+            }
+            return ids;
+        }
+
+        /// <summary>
+        /// 旧版（无 <c>.defaults</c> 快照）→ 当前 1.2.0 的默认值变化集合。
+        ///
+        /// 键 = <c>分区\t键名</c>（中文，与 Config.cs 的 BindL 参数一致）；
+        /// 表由 1.1.0 / 1.1.1 / 1.1.2 / 1.0.7 的源码与 1.2.0 逐键机械比对得出。
+        ///
+        /// **维护规则**：以后某版再次修改默认值时，若希望「跳过该版本的玩家」也能被强制重置，
+        /// 需要把该键补进所有**更早版本**的集合（BepInEx 会自动给旧文件补新增键，不必处理新增键）。
+        /// 玩家只要运行过 ≥1.2.0 的版本，就改由 <c>.defaults</c> 快照精确比较，无需维护本表。
+        /// </summary>
+        private static readonly Dictionary<string, string[]> LegacyChangedKeys =
+            new Dictionary<string, string[]>(System.StringComparer.Ordinal)
+            {
+                // 1.1.2（旧机制批次标记）→ 1.2.0：12 项
+                ["2026-11-02-trickster-1"] = new[]
+                {
+                    "M\t享受-无状态扣除",
+                    "法师\t反噬-诅咒",
+                    "法师\t卷轴-发放间隔",
+                    "法师\t卷轴-骷髅诅咒",
+                    "法师\t献祭-自身诅咒",
+                    "救火队员\t火线救援-额外体力",
+                    "救火队员\t尽职尽责-冷却",
+                    "救火队员\t尽职尽责-石化",
+                    "榔王\t上瘾-检查间隔",
+                    "榔王\t上瘾-困倦",
+                    "太空人\tNASA-额外增加",
+                    "特级厨师\t煤气中毒-每N次",
+                },
+
+                // 1.1.1 → 1.2.0：13 项（1.1.2 的 12 项 + 捣蛋鬼发糖 120 → 123）
+                ["2026-11-01-alchemist-1"] = new[]
+                {
+                    "M\t享受-无状态扣除",
+                    "捣蛋鬼\t发糖-触发间隔",
+                    "法师\t反噬-诅咒",
+                    "法师\t卷轴-发放间隔",
+                    "法师\t卷轴-骷髅诅咒",
+                    "法师\t献祭-自身诅咒",
+                    "救火队员\t火线救援-额外体力",
+                    "救火队员\t尽职尽责-冷却",
+                    "救火队员\t尽职尽责-石化",
+                    "榔王\t上瘾-检查间隔",
+                    "榔王\t上瘾-困倦",
+                    "太空人\tNASA-额外增加",
+                    "特级厨师\t煤气中毒-每N次",
+                },
+
+                // 1.1.0 → 1.2.0：15 项（1.1.1 的 13 项 + 炼金术士 2 项）
+                ["2026-10-31-halloween-hat-1"] = new[]
+                {
+                    "M\t享受-无状态扣除",
+                    "捣蛋鬼\t发糖-触发间隔",
+                    "法师\t反噬-诅咒",
+                    "法师\t卷轴-发放间隔",
+                    "法师\t卷轴-骷髅诅咒",
+                    "法师\t献祭-自身诅咒",
+                    "炼金术士\t等价交换-负面增加",
+                    "炼金术士\t能量汲取-触发次数",
+                    "救火队员\t火线救援-额外体力",
+                    "救火队员\t尽职尽责-冷却",
+                    "救火队员\t尽职尽责-石化",
+                    "榔王\t上瘾-检查间隔",
+                    "榔王\t上瘾-困倦",
+                    "太空人\tNASA-额外增加",
+                    "特级厨师\t煤气中毒-每N次",
+                },
+
+                // 1.0.7~1.0.9（同一批次标记，按最早的 1.0.7 取并集）→ 1.2.0：17 项
+                ["2026-10-25-bilingual3"] = new[]
+                {
+                    "M\t享受-无状态扣除",
+                    "残魂\t封印之力-客机判定冷却",
+                    "法师\t反噬-诅咒",
+                    "法师\t卷轴-发放间隔",
+                    "法师\t卷轴-骷髅诅咒",
+                    "法师\t献祭-自身诅咒",
+                    "和平主义者\t和平？-踢中体力",
+                    "和平主义者\t和平？-未中扣体力",
+                    "救火队员\t火线救援-额外体力",
+                    "救火队员\t尽职尽责-冷却",
+                    "救火队员\t尽职尽责-石化",
+                    "榔王\t上瘾-检查间隔",
+                    "榔王\t上瘾-困倦",
+                    "太空人\tNASA-额外增加",
+                    "太空人\t太空食品安全-中毒",
+                    "特级厨师\t煤气中毒-每N次",
+                    "童军\t集体-半径",
+                },
+            };
 
         private void Awake()
         {
             Log = Logger;
-            // 配置项已改为**固定中英双语**（板块 / 键 / 注释）。旧版 cfg 的键完全不同，直接沿用会读到一堆
-            // 无意义条目、且新键全部缺失 —— 因此在首次 Bind **之前**做一次版本检查：不匹配就备份并删除旧文件，
-            // 让 BepInEx 重新生成默认配置（详见 ResetOutdatedConfig）。
-            ResetOutdatedConfig(Config);
+
+            // 绑定前先确认「本次启动之前是否已有旧配置」：全新安装没有可继承的数值，不需要迁移。
+            bool hadConfigFile = false;
+            try
+            {
+                hadConfigFile = Config != null && !string.IsNullOrEmpty(Config.ConfigFilePath)
+                    && System.IO.File.Exists(Config.ConfigFilePath);
+            }
+            catch
+            {
+                // 路径不可用时按「无旧配置」处理
+            }
 
             // 配置项为固定中英双语（见 ConfigLocalization）；绑定到插件自身的 Config，ModConfig 才能读到。
             ModConfig.Initialize(Config);
+
+            // 配置迁移：按「玩家上次实际运行的正式版本」比对默认值。
+            MigrateConfigDefaults(Config, hadConfigFile);
 
             // 驱动器：主机执行完整职业逻辑；客机模式另由共用组件处理本机残魂宝石结算。
             gameObject.AddComponent<HostClassManager>();
@@ -438,6 +745,22 @@ namespace RollOfTheScout
             // 与刺客/野人/死灵法师/乐队成员共用同一拦截点（Harmony 支持多 Prefix；玩家单一职业，不冲突）。
             TryPatch("Player.AddItem (迈尔斯残魂·宝石首拾)", addItem,
                 prefix: AccessTools.Method(typeof(MilesAddItemPickupPatch), nameof(MilesAddItemPickupPatch.Prefix)));
+
+            // 炮手·火力：感知「谁被童子军大炮发射」。
+            // 拦 ScoutCannon.RPCA_LaunchTarget —— [PunRPC]，炮的所有者以 RpcTarget.All 广播，
+            // 主机也收得到；无论炮是谁放的，主机都能据此判定被发射者是否在炮手半径内。
+            // 与其它 [PunRPC] 同理，用宽松解析（按名 + 首参 int）应对 PEAKERRpcInfo 追加 PhotonMessageInfo。
+            var launchTarget = ResolveMethod(typeof(ScoutCannon), "RPCA_LaunchTarget", typeof(int));
+            TryPatch("ScoutCannon.RPCA_LaunchTarget (炮手·火力)", launchTarget,
+                postfix: AccessTools.Method(typeof(GunnerCannonPatch), nameof(GunnerCannonPatch.Postfix)));
+
+            // 童军·开箱：感知「谁打开了行李箱」。
+            // 拦 Luggage.OpenLuggageRPC —— [PunRPC]，开箱者以 RpcTarget.All 广播（Interact_CastFinished），
+            // 主机也能收到；开箱者由 PEAKERRpcInfo 追加的 PhotonMessageInfo 提供。
+            // 与其它 [PunRPC] 同理，用宽松解析（按名 + 首参 bool）应对签名追加。
+            var openLuggage = ResolveMethod(typeof(Luggage), "OpenLuggageRPC", typeof(bool));
+            TryPatch("Luggage.OpenLuggageRPC (童军·开箱)", openLuggage,
+                postfix: AccessTools.Method(typeof(ScoutLuggagePatch), nameof(ScoutLuggagePatch.Postfix)));
 
             // 「头顶职业前缀」：把头顶玩家名称改成「【职业】昵称」。
             // 挂在 UIPlayerNames.UpdateName —— 该方法由每个角色的 IsLookedAt.Update() 每帧调用，

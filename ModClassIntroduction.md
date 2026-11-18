@@ -10,10 +10,10 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 
 1. **Explorer**
 - Keywords: Random items each level · One-time faint revive · High hunger drain · Periodic infinite sprint
-    - "Pioneer: a random-item backpack every level; your first faint fully clears debuffs as you revive; *Hyper-metabolism* forces you to keep managing hunger and sprints."
+    - "Pioneer: a random-item backpack every level; your first faint fully clears debuffs as you revive; *Hyper-metabolism* forces you to keep managing hunger and sprint uptime."
 - 【Trailblazing】On entering each new level, automatically equips a backpack filled with 4 items; if you already carry a backpack, the old backpack and its contents are overwritten. The 4 items are drawn independently by weight from rope (weight 10; same below), piton (7), scout cookies (2), chain shooter (2), rescue hook (2) and anti-gravity cannon (1); duplicates are allowed.
 - 【Unbroken】On fainting, immediately clears all debuffs; once per run (independently per player).
-- 【Hyper-metabolism】Every 20 s, a fixed +2.5 hunger, which replaces the game's default natural hunger growth; every 40 s, one sprint (about 10 s — i.e. an energy drink, and when it ends 25 drowsiness is cleared).
+- 【Hyper-metabolism】Every 20 s, +2.5 hunger; every 40 s, one sprint (energy drink), and when it ends 25 drowsiness is cleared.
 2. **Leader**
 - Keywords: Area buffs · Opening debt · Bound to everyone's life · Death-triggered rally · Extra mystery item
     - "Team core: periodic strong area buffs that grant players extra stamina, heal injury, restore hunger and reduce drowsiness; your curse and petrify swing with everyone's life and death; your death rallies everyone; while all are alive, opening an Ancient Idol yourself yields an extra item."
@@ -21,14 +21,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【Revelation】While everyone is alive, opening an Ancient Idol additionally yields 1 mystery item; the item is placed into an empty slot of the Leader's inventory first, and when all 3 slots are full it is spawned next to the campfire instead, so it cannot roll down the mountain.
 - 【Holy】Whenever any player opens an Ancient Idol, the Leader's state is adjusted to the number of players present: for each death, the Leader gains +5 curse and +10 petrify (inherited); for each living player, the Leader gains −2.5 curse (by default the Leader themself is not counted as a living player).
 - 【Fate】Starts with 20 curse, 20 petrify and 30 extra stamina.
-- 【Morale】When the Leader dies, every still-living player immediately gains +10 curse, +10 petrify, +30 extra stamina and one sprint (about 10 s); when the Leader revives, those players gain −10 curse and −10 petrify (debuffs removed).
+- 【Morale】When the Leader dies, every still-living player immediately gains +10 curse, +10 petrify, +30 extra stamina and one sprint; when the Leader revives, those players gain −10 curse and −10 petrify (debuffs removed).
 3. **Logistician**
-- Keywords: Periodic random supply · Starting backpack · High starting petrify
+- Keywords: Periodic random supply · Starting backpack · High starting petrify · Special bond
     - "Mobile supply: starts with a random backpack; receives random supplies on a timer; your starting curse and high petrify need careful management; special bond with the Cook."
 - 【Emergency Airdrop】By default, 1 random item every 90 s; nothing is dropped while all 3 inventory slots are full.
 (default item pool: rope, piton, lantern, torch, sun umbrella, flare, rescue hook, glider, auto parachute, rope gun, chain shooter, portable stove, balloon, bundle of balloons, antidote, aloe, heat pack, sunscreen, bandage, medicinal root, first-aid kit, scout cookies, energy drink, sports drink, compass, pirate compass, travel guide, telescope, candle, frisbee, stone, scout cannon, bingbong)
 - 【Well-prepared】At the start, by default a 50% chance to be equipped with a backpack and a 50% chance with a jetpack.
 - 【Buildup】Starts with 10 curse and 70 petrify; reviving returns you to 70 petrify.
+- When the run already has a Cook, every later player has +50% weight to be randomly assigned Logistician; this applies to opening, mid-join and reclass assignment (each direction is boosted only once).
 4. **Doctor**
 - Keywords: Medical supplies each level · Area injury/poison relief · Self-injury on teammate death
     - "Field medic: a random medical backpack every level; sustained close-range injury and poison relief; a teammate's death triggers a self-injury penalty."
@@ -37,9 +38,11 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【Toxicology】Every 3 s, all players within 5 m gain −2.5 poison and −2.5 spores; the Doctor's own reduction defaults to a multiplier of 1, i.e. the same as teammates.
 - 【Empathy】For each teammate death, the Doctor themself takes 10 injury (this effect has a 5 s cooldown: at most one injury from it per 5 s — for 5 s after an injury is detected, no further injury is taken from this effect).
 5. **Assassin**
-- Keywords: Starting weapons · Dagger and blowgun · Pickup conversion
-    - "A matter of life and death: starts with a ritual dagger and a blowgun; picked-up items may become weapons; to kill or to save, that is the question."
+- Keywords: Starting weapons · Dagger and blowgun · Pickup conversion · Patron bond · Hidden blade
+    - "A matter of life and death: starts with a ritual dagger and a blowgun; picked-up items may become weapons; bound to one nearby teammate — staying close sustains both, their death curses you; an inventory full of weapons periodically grants a sprint."
 - 【Assassination】Starts with 1 ritual dagger and 1 blowgun; picking up any item has a 10% chance to become a ritual dagger (weight 1) or a blowgun (weight 1) (by default some special items are exempt: glow mushroom, ritual dagger, blowgun, signal stick, strange crystal, Scout's perseverance, Scout's initiative, Scout's hospitality, Scout's ambition, Scout's glory).
+- 【Contract】On entering each new level, the nearest living player becomes your "patron" (the old contract expires first) and a notice is shown to the Assassin, the patron and the host; every 30 s, if you are within 15 m of your patron, you gain +7.5 extra stamina and the patron loses 5 of each debuff (injury / poison / spores / cold / hot / drowsiness / cobweb / flytrap); each time the patron dies you gain +10 curse; if the patron never died during that level, entering the next level clears all your debuffs except curse and petrify and grants +100 extra stamina.
+- 【Hidden Blade】Every 30 s, if all 3 inventory slots hold weapons (ritual dagger / blowgun), you immediately gain one sprint; when it ends the drowsiness it caused is cleared.
 6. **Pila · Pandora**
 - Keywords: Area Pandora · Pickup conversion · Chance to vanish · Steadily rising curse
     - "Child of chaos: keeps spreading the Pandora effect around you; half of the items you pick up become boxes and half vanish; your curse keeps stacking."
@@ -59,14 +62,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 9. **M**
 - Keywords: Debuff conversion · Penalty without debuffs · Periodic debuff tolerance
     - "Negative conversion: most debuffs you take convert into an equal amount of extra stamina; with no debuffs you periodically lose extra stamina; tolerant against specific debuffs."
-- 【Enjoy】When you take injury, poison, spores, thorns, heat, cold, cobweb, arrow or flytrap, you gain an equal amount (default multiplier 1) of extra stamina; every 60 s your state is checked, and if you have none of those specific debuffs (injury, poison, spores, thorns, heat, cold, cobweb, arrow, flytrap), you lose 10 extra stamina.
+- 【Enjoy】When you take injury, poison, spores, thorns, heat, cold, cobweb, arrow or flytrap, you gain an equal amount (default multiplier 1) of extra stamina; every 60 s your state is checked, and if you have none of those specific debuffs (injury, poison, spores, thorns, heat, cold, cobweb, arrow, flytrap), you lose 20 extra stamina.
 - 【Tolerance】Every 10 s, −5 of the specific debuffs (injury, poison, spores, thorns, heat, cold).
 10. **Scout**
-- Keywords: Starting random fanny pack · Solo bleeding · Group action · Companion buffs
-    - "Better together: starts with a random-item fanny pack; alone you bleed and starve; you need company to ease it; strengthened bond with fellow Scouts or Leaders."
+- Keywords: Starting random fanny pack · Solo bleeding · Group action · Companion buffs · Crate-opening bonus
+    - "Better together: starts with a random-item fanny pack; alone you bleed and starve; you need company to ease it; strengthened bond with fellow Scouts or Leaders; opening crates restores a little hunger and injury."
 - 【Luggage】Starts by default with a fanny pack containing 2 random items (distinct).
 (item pool: scout cookies, big lollipop, airplane meal, hot dog sausage, marshmallow, mixed nuts, oatmeal bar, yellow snowberry, red crispberry, yellow banana berry, tiny egg, energy drink, sports drink, rope, milk-white gold, bandage, first-aid kit, balloon, bunch of balloons, glider, auto parachute, sun umbrella, glow stick, lantern, pirate compass, telescope, basketball, compass, frisbee, torch, stone, passport, bingbong)
 - 【Collective】By default, every 20 s +2.5 injury and +2.5 hunger; when another player (with no Scout or Leader) is within 25 m, every 20 s −2.5 injury and every 50 s −2.5 hunger; when another Scout or Leader is within 25 m, every 15 s −2.5 injury, and every 30 s −2.5 hunger and +5 extra stamina.
+- 【Crate Opening】Each time you open a crate, −5 hunger and −5 injury.
 11. **StandardBearer**
 - Keywords: Checkpoint flag · Area debuff purge on plant · Self petrify on plant · Random team buffs · Team burst
     - "Team standard-bearer: a checkpoint flag every level; planting it immediately clears debuffs in range and 3 s later grants everyone random buffs; each plant adds petrify to yourself."
@@ -97,7 +101,7 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 15. **Mage**
 - Keywords: Periodic scrolls · Two forms · Random effects · Negative cost
     - "Random casting: scrolls on a timer; opening one triggers a random effect and adds petrify/curse; the human form leans support, the skeleton form trades a high cost for high gain."
-- 【Magic Scroll】Every 3 min you gain 1 scroll (placed into an empty slot first, otherwise spawned directly at your feet); (if you are human) opening a scroll immediately gives you +5 petrify and, 3 s later, randomly triggers 1 of the following effects:
+- 【Magic Scroll】Every 150 s you gain 1 scroll (placed into an empty slot first, otherwise spawned directly at your feet); (if you are human) opening a scroll immediately gives you +5 petrify and, 3 s later, randomly triggers 1 of the following effects:
     - 【Empower】Players within 15 m (including yourself) gain one sprint (energy drink).
     - 【Excite】Players within 15 m (including yourself) gain one infinite stamina (big lollipop).
     - 【Harden】Players within 15 m (including yourself) gain one invincibility (milk-white gold).
@@ -107,15 +111,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
     - 【Anti-Gravity】For the next 10 s, players within 20 m (including yourself) spawn 1 anti-gravity field at their feet every 5 s.
     - 【Teleport】Teleports players within 10 m (including yourself) to a random player 50 m away from you.
     - 【Resurrect】Randomly revives 1 player (next to you) (Scout statue); if there is no dead player to revive, you instead clear all your own debuffs.
-- 【Black Magic】If you are a skeleton, opening a scroll immediately gives you +5 curse and triggers the scroll effect immediately; the scroll's possible effects are replaced by the following, and each time more than one can randomly trigger (i.e. at least 1, at most 2, with a 1 s gap, and the default chance to chain-trigger one more effect is 30%):
+- 【Black Magic】If you are a skeleton, opening a scroll immediately gives you +2.5 curse and triggers the scroll effect immediately; the scroll's possible effects are replaced by the following, and each time more than one can randomly trigger (i.e. at least 1, at most 2, with a 1 s gap, and the default chance to chain-trigger one more effect is 30%):
     - 【Blood Sacrifice】Human players within 15 m gain +10 injury, +20 extra stamina and one sprint; for each player affected by this, you gain +2.5 curse and +25 extra stamina; you gain one sprint and one invincibility.
-    - 【Offering】A random 1 player within 15 m (excluding yourself) is hit with a cursed skull; you gain one sprint + infinite stamina + invincibility and +5 curse.
+    - 【Offering】A random 1 player within 15 m (excluding yourself) is hit with a cursed skull; you gain one sprint + infinite stamina + invincibility and +7.5 curse.
     - 【Swap】Swap positions with a random player 50 m away from you; if no player qualifies, you gain 1 quji mushroom.
     - 【Tornado】A tornado is spawned at a random player's feet (it lasts only 5 s); you gain one invincibility and 2 bunches of balloons tied onto you.
     - 【Beetles】1 beetle spawns above the heads of players within 15 m (including yourself); you gain 1 beehive.
     - 【Zombify】A random 1 human player within 15 m (excluding yourself) gains +100 spores, and you gain 1 mandrake and +2.5 curse; if no player qualifies, a zombie spawns 3 m away from you instead.
     - 【Soul Return】Randomly revives 1 player (next to you) and that player becomes a skeleton (Book of Bones); if there is no dead player to revive, a Scoutmaster spawns 10 m away from you (chasing for 15 s).
-    - 【Backlash】Players within 15 m (including yourself) gain +10 curse and +10 petrify.
+    - 【Backlash】Players within 15 m (including yourself) gain +5 curse and +10 petrify.
 16. **Challenger**
 - Keywords: High starting debuffs · Golden grapnel · Heavy grab penalty · Pandora immunity
     - "Aerial mobility: high starting curse and petrify need careful management; starts with a golden grapnel and a glider; hooking a player with the grapnel immediately triggers a heavy injury penalty; immune to Pandora effects and picked-up Pandora lunchboxes vanish."
@@ -128,44 +132,52 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【Portable Stove】Starts with 1 portable stove, and gains 1 portable stove every 5 min.
 - 【Hand Warmer】While holding a portable stove, +2.5 heat every 1 s.
 - 【Cooking】For each item cooked in this run, −2.5 hunger.
-- 【Gas Poisoning】For every 3 items cooked in this run, +10 poison.
+- 【Gas Poisoning】For every 5 items cooked in this run, +10 poison.
 - 【Demolition Master】Within each 1 min, cooking a non-food item triggers a one-off +10 extra stamina.
 18. **Cook**
-- Keywords: Portable stove · Cooking raw food · Group buffs · Cooked-food bonus · Raw-food penalty · Hunger-induced drowsiness
+- Keywords: Portable stove · Cooking raw food · Group buffs · Cooked-food bonus · Raw-food penalty · Hunger-induced drowsiness · Special bond
     - "Food security: portable stoves on a timer; cooking raw food restores hunger and stamina around you; cooked food pays extra, raw food punishes hard; nearby hungry players make you drowsy; special bond with the Logistician."
 - 【Logistics Support】On entering each new level, automatically gains 1 portable stove; every 3 min gains one portable stove (placed into an empty slot first, otherwise spawned directly at your feet); while a Logistician is within 30 m, a random food is gained every 90 s — nothing is given while all 3 inventory slots are full, and it is never forced into your main hand (cf. the Logistician's 【Emergency Airdrop】).
 - 【Food Supply】Each time you cook an (uncooked) food item, all players within 15 m (including yourself) gain −5 hunger and +5 extra stamina.
 - 【Food Safety】Each time you eat cooked food, additionally −2.5 hunger, −2.5 injury and +10 extra stamina.
 - 【Traumatic Stress】Each time you eat uncooked food (except glow mushroom, energy drink, milk-white gold and the big lollipop), +10 injury, +20 poison and +30 drowsiness; while a player with hunger > 30 (including yourself) is within 15 m, +5 drowsiness every 3 s.
+- When the run already has a Logistician, every later player has +50% weight to be randomly assigned Cook; this applies to opening, mid-join and reclass assignment (each direction is boosted only once).
 19. **Pacifist**
-- Keywords: Kick replaces grab · Hits restore stamina · Misses cause drowsiness · Starting curse
-    - "Not so peaceful: the right-click grab becomes a kick; kicking a player grants extra stamina, missing adds drowsiness; starts with curse."
+- Keywords: Kick replaces grab · Hits restore stamina · Misses cause drowsiness · Downed-player heal · Triple-kick sprint · Starting curse
+    - "Not so peaceful: the right-click grab becomes a kick; kicking a player grants extra stamina, missing adds drowsiness; kicking a downed teammate heals them instead; three consecutive kicks send them a sprint; starts with curse."
 - 【Peace?】Starts with 20 curse; your right-click grab becomes a kick; each time you kick a player you gain +5 extra stamina, and if the kick misses a player you lose −5 extra stamina and gain +20 drowsiness.
+- 【Peace!】Kicking a downed (unconscious) player no longer knocks them down; instead they lose 2.5 of each debuff (injury / poison / spores / cold / hot / drowsiness / cobweb / flytrap — not hunger, curse, petrify). Kicking the same non-downed player 3 times in a row within 10 s grants that player one sprint 3 s later; kicking someone else or waiting too long resets the count.
 20. **Hamster**
-- Keywords: Starting backpack · Item hoarding · Load reward · Periodic sprint · Extra stamina
-    - "Carrying the weight: starts with a backpack; once your load passes the threshold you periodically gain a sprint and extra stamina."
+- Keywords: Starting backpack · Item hoarding · Load reward · Periodic sprint · Extra stamina · Backpack stop-loss
+    - "Carrying the weight: starts with a backpack; once your load passes the threshold you periodically gain a sprint and extra stamina; a heavy hit consumes one backpack item to absorb the damage."
 - 【I Want It All】Starts by default with a backpack; while your load is ≥ 50, you gain one sprint every 10 s and +5 extra stamina every 20 s.
+- 【Clear-Out Stop-Loss】When you take 20 or more injury at once, one item is consumed from your equipped backpack (food first) and that whole injury is cancelled; nothing happens without a backpack or with an empty backpack. This effect has a 300 s cooldown.
 21. **Firefighter**
-- Keywords: Faint rescue · Teleport invincibility · Post-rescue sprint · Carrying heals both · Death penalty
-    - "Fireline rescue: a teammate's faint auto-teleports you with invincibility; picking them up grants a sprint and a large amount of extra stamina; carrying a player heals both; a player's death gives you petrify."
-- 【Warm Embrace】While carrying a player, every 20 s you and the player you are carrying take −2.5 injury.
-- 【Fireline Rescue】Whenever a player faints, 3 s later you (the Firefighter) gain one invincibility and teleport to the fainted player; after picking that fainted player up you (yourself) immediately gain one sprint and +50 extra stamina; this effect by default has a 10 s trigger cooldown and cannot trigger while you are carrying a player.
-- 【Dutiful】For each human player death, +15 petrify to yourself (this effect by default has a 30 s cooldown).
+- Keywords: Faint rescue · Teleport invincibility · Post-rescue sprint · Carrying heals the carried · Self debuff cleanse · Death penalty
+    - "Fireline rescue: a teammate's faint auto-teleports you with invincibility; picking them up grants a large buff and another invincibility; carrying keeps reducing the carried player's debuffs; you periodically cleanse your own debuffs; a player's death brings a penalty."
+- 【Warm Embrace】While carrying a player, every 20 s the player you are carrying loses 2.5 of each debuff (injury / poison / spores / cold / hot / drowsiness / cobweb / flytrap; not hunger, curse, petrify).
+- 【Fireline Rescue】Whenever a player faints, 3 s later you (the Firefighter) gain one invincibility and teleport to the fainted player; after picking that fainted player up you (yourself) immediately gain one sprint, −5 petrify, +70 extra stamina and another invincibility; this effect by default has a 10 s trigger cooldown and cannot trigger while you are carrying a player.
+- 【Dutiful】For each human player death, +10 petrify to yourself (this effect by default has a 30 s cooldown, and each player's first death in a run does not trigger it); while your own petrify is ≥ 50, this punishment adds +20 drowsiness instead of petrify.
+- 【Sturdy】Every 8 s you lose 2.5 of each debuff (injury / poison / spores / cold / hot / drowsiness / cobweb / flytrap; not hunger, curse, petrify).
 22. **Narcissist**
-- Keywords: Sunscreen · Refreshed each level · Forced overwrite · Sunscreen stamina · Per-bottle bonus
-    - "Exquisite sunscreen: three sunscreens every level, force-overwriting your inventory; gaining sunscreen grants extra stamina, and finishing each bottle grants more extra stamina plus petrify."
+- Keywords: Sunscreen · Refreshed each level · Forced overwrite · Use bonuses · Special bonuses · Refined stacks · Perfect makeup
+    - "Exquisite sunscreen: three sunscreens every level, force-overwriting your inventory; gaining sunscreen restores stamina plus warmth, finishing bottles builds *refined* stacks and grants petrify (stacks reset to 0 on death), every third bottle grants infinite stamina; eating some items gives special bonuses; a full *refined* stack count triggers a special buff with periodic sprint and invincibility."
 - 【Vanity Case】On entering each new level, automatically gains 3 sunscreens (forcibly overwriting the 3 inventory slots).
-- 【Refinement】Starts with 10 curse; each time you gain the (sunscreen) sunscreen status, +20 extra stamina (this effect by default has a 5 s cooldown); each time you finish a bottle of sunscreen, +30 extra stamina.
+- 【Refinement】Starts with 10 curse; each time you gain the (sunscreen) sunscreen status, +20 extra stamina (5 s cooldown) and you also gain warmth (a Heat Pack); each finished bottle grants +30 extra stamina and +1 refined stack (default cap 6, kept across levels, reset to 0 on death); every 3 finished bottles grants one infinite stamina (counted per level, at most once per level).
+- 【Beauty】Eating medicinal root: +5 extra stamina and −5 petrify; using aloe: one sprint; eating a half coconut: +7.5 extra stamina; eating Cure-All: +50 extra stamina and −5 petrify.
+- 【Perfect Makeup】Every 60 s, if your refined stacks equal 6, gain one sprint and one invincibility.
 - 【Chemical Poisoning】Each time you finish a bottle of sunscreen, +10 petrify.
 23. **LoneWolf**
-- Keywords: Solo reward · Company penalty · Radius check
-    - "Single-player mode: periodically rewarded with extra stamina when far from others; constant drowsiness when someone is close."
-- 【Lone Trail】Every 30 s, if no other player is within 50 m, +10 extra stamina; while another player is within 15 m, +2.5 drowsiness every 3 s.
+- Keywords: Solo buffs · Company drowsiness · Campfire exemption · LoneWolf stacks · Reunion burst · Special-stack damage reduction
+    - "Single-player mode: far from others you periodically gain extra stamina and accumulate *LoneWolf* stacks; staying near others immediately consumes all stacks, giving nearby players extra stamina and drowsy relief (a special stack count also grants a sprint), and keeps adding drowsiness; near the peak campfire you do not get drowsy; at or above the special stack count, going solo gives periodic damage reduction."
+- 【Lone Trail】Every 30 s, if no other player is within 50 m, +10 extra stamina and +1 【LoneWolf】 stack; while another player is within 15 m, +2.5 drowsiness every 3 s; while you are within 30 m of the campfire during the first 4 levels, this effect does not apply; every 60 s, if stacks ≥ 6, you lose 2.5 injury.
+- 【Reunion】While another player is within 15 m, all existing 【LoneWolf】 stacks are consumed instantly: every player within 20 m (excluding yourself) gains +(5 × stacks) extra stamina and −30 drowsiness; if the consumed stacks ≥ 6, affected players additionally gain one sprint; this buff by default has a 90 s cooldown (stacks are still consumed during it, but no buffs are granted).
 24. **Gunner**
-- Keywords: Scout cannon · Each level and periodic · Injury dynamite · Main-hand risk
-    - "Heavy gunner: a scout cannon every level; scout cannons on a timer; taking damage grants dynamite, which is forced into your main hand when the inventory is full."
+- Keywords: Scout cannon · Each level and periodic · Injury dynamite · Main-hand risk · Cannon-launch bonus
+    - "Heavy gunner: a scout cannon every level; scout cannons on a timer; taking damage grants dynamite, which is forced into your main hand when the inventory is full; after you or nearby players are launched by a scout cannon, they immediately gain a sprint and balloons."
 - 【Fire!】On entering each new level, automatically gains 1 scout cannon; gains one scout cannon every 3 min.
 - 【Blowback】Each time you take damage (injury increases), you immediately gain one dynamite (placed into an empty slot first; if the inventory is full it is forced into your main hand).
+- 【Fire Support】When players within 15 m of you (yourself included) are launched by a scout cannon, they immediately gain one sprint and 2 balloons tied on (force-removed after 10 s).
 25. **Band**
 - Keywords: Horns and instruments · Performance area buff · Pickup conversion · Inventory bonus · Starting curse · Special reclass
     - "The playing band: picked-up items may become instruments; inventory and performance grant area extra stamina; holding all three instruments grants an extra sprint, and giving them to others has a low chance to reclass them."
@@ -203,13 +215,13 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【Weightless】At the start you have 2 balloons tied on, and every 2 min 2 more balloons are tied on; picking up a balloon or a bunch of balloons makes it vanish directly.
 - 【Fly Away】Picking up an item other than food items and some special items has a 20% chance to become a rocket pack and a 10% chance to become a jetpack (when the roll succeeds, the picked-up item vanishes and a rocket pack or jetpack spawns at your feet) (by default some special items are exempt: glow mushroom, rocket pack, jetpack, signal stick, strange crystal, Scout's perseverance, Scout's initiative, Scout's hospitality, Scout's ambition, Scout's glory).
 - 【Space Food Safety】You can only eat packaged food and cooked food; each time you eat a food that does not qualify, +20 poison (glow mushroom and panacea excluded).
-- 【Wow, NASA Really Is Great】Every 5 s, −5 heat and −5 cold; each time you gain (an increase of) cobweb or flytrap, an additional +2.5 of the corresponding value.
+- 【Wow, NASA Really Is Great】Every 5 s, −5 heat and −5 cold; each time you gain (an increase of) cobweb or flytrap, an additional +20 of the corresponding value.
 29. **Langwang**
 - Keywords: Periodic kingberries · Eating rewards · Non-berry penalty · Injury per meal · Special reclass
-    - "Big-berry addiction: green/purple kingberries on a timer; green grants a sprint, purple grants infinite stamina; other food adds drowsiness; every meal costs injury; others who chain-eat kingberries are forced to merge."
+    - "Big-berry addiction: green/purple kingberries on a timer; green grants a sprint, purple grants infinite stamina; other food adds drowsiness, and going too long without kingberries also adds drowsiness; every meal costs injury; others who chain-eat kingberries are forced to merge."
 - 【Premium Big Berry】(Two sips!) Every 100 s, you gain a green kingberry (by default item weight 10; same below) or a purple kingberry (5) (placed into an empty slot first, otherwise spawned directly at your feet); each time you eat a green kingberry you gain one sprint; eating a purple kingberry gives you one infinite stamina.
-- 【Addiction】(This is weak) Each time you eat food other than the various kingberries, +15 drowsiness.
-- 【Fibrosis】(Moment of silence) Each time you eat an item, +2.5 injury (except glow mushroom, panacea, energy drink, milk-white gold and the big lollipop).
+- 【Addiction】(This is weak) Each time you eat food other than the various kingberries, +15 drowsiness; if you go more than 300 s without eating any kingberry, +2.5 drowsiness every 3 s.
+- 【Fibrosis】(Moment of silence) Each time you eat a food, +2.5 injury (except glow mushroom, panacea, energy drink, milk-white gold and the big lollipop); using tools (piton, sunscreen, etc.) does not trigger it.
 - 【Quit While You Can】(You too) While a Langwang is present in the run, if another player eats any kingberry more than three times in a row (streak > 3), that player is forcibly reclassed into Langwang.
 30. **Programmer**
 - Keywords: Periodic insects · Extra stamina overflow modulo · Night sprint · Solo debuff cleanse · Class-effect copy
@@ -220,8 +232,8 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【Cheat】Every 10 s a check runs: if no other player is within 30 m, one random debuff of yours is reduced by −2.5 (injury, spores, poison, sleep, cold, heat included); every 3 min a check runs: if you have no debuff (injury, spores, poison, sleep, cold, heat) and no insect BUG (tick, scorpion, early bug) in your inventory, you gain one random non-debuff class effect of a random player present, which stays active for 3 min until the next check.
 31. **Chaos Enderman**
 - Keywords: Teleport · Warp Fungus · Negative statuses · Periodic checks
-    - "Chaos Teleport: periodically checks your own status; if the selected negative status increases, swap positions with a random other player; otherwise gain a Warp Fungus; picked-up items may vanish outright and trigger Pandora; sports drinks and Cure-All punish you, and touching water randomly teleports you again; hoarding Warp Fungi is punished."
-- 【Teleport】Every 30 s, records all your current (negative) status values and compares the selected negative status with the previous record. If that status increased, you swap positions with a random other player (the selected status changes every 150 s; the pool is injury, heat, cold, poison, spores, thorns, drowsiness, curse, petrify and arrow); otherwise you gain 1 Warp Fungus (placed into an empty inventory slot; when all slots are full, you gain nothing).
+    - "Chaos Teleport: periodically checks your own status; if the selected negative status changes, swap positions with a random other player; otherwise gain a Warp Fungus; picked-up items may vanish outright and trigger Pandora; sports drinks and Cure-All punish you, and touching water randomly teleports you again; hoarding Warp Fungi is punished."
+- 【Teleport】Every 30 s, records all your current (negative) status values and compares the selected negative status with the previous record. If that status changes, you swap positions with a random other player (the selected status changes every 150 s; the pool is injury, heat, cold, poison, spores, thorns, drowsiness, curse, petrify and arrow); otherwise you gain 1 Warp Fungus (placed into an empty inventory slot; when all slots are full, you gain nothing).
 - 【Chaos】Each pickup has a 50% chance to vanish directly and forcibly use one Pandora's lunchbox on yourself (by default some special items are exempt: glow mushroom, Warp Fungus, Pandora's lunchbox, signal stick, strange crystal, the Scout's perseverance, initiative, hospitality and ambition, and the Scout's glory).
 - 【Ender】Each time you eat a sports drink or Cure-All, +20 injury; on death, 1 Warp Fungus spawns at the corpse; every 5 s: in water (e.g. the water bodies of Shore, Tropics and Swamp) you gain +10 injury and are immediately teleported to a random player; when the total Warp Fungi in your inventory and equipped backpack is greater than 1, you gain +20 drowsiness. If you directly discard a Warp Fungus it vanishes immediately (cleared); if you throw it with charge it behaves normally.
 32. **Gargoyle**
@@ -235,15 +247,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 33. **Alchemist**
 - Keywords: Tool transmutation · Random debuff · Food conversion · Forced periodic refining · Carrying taboo
     - "Equivalent alchemy: picked-up tools gain a random debuff and are turned into random items; picked-up edible items are converted into debuff relief and extra stamina, with a special reward every 12 triggers; every 12 stones refined triggers one special powerful transmutation; carrying a player turns them into a skeleton, or refines them into a corpse."
-- 【Equivalent Exchange】Picking up a tool item (rope, piton, rope gun, chain shooter, rescue hook, anti-gravity rope, anti-gravity rope gun, anti-gravity cannon, bandages, first-aid kit, antidote, balloon, dynamite, lantern, candle, magic bean, scout cannon, portable stove, heat pack, sunscreen, parasol, glider, parachute, binoculars, compass, pirate compass) adds +10 to one random negative status (injury / hunger / poison / spores / heat / cold / cobweb / curse / petrify; petrify is an integer +10) and turns the tool into another random item (30% stone; 25% medicinal root / magic bean; 15% rope / energy drink / sports drink; 10% piton / rope gun / chain shooter / scout cannon / rescue hook; 7.5% balloon / bunch of balloons; 5% anti-gravity rope / anti-gravity rope gun / anti-gravity cannon / mandrake; 3% Pandora's lunchbox; 2.5% dynamite / strange crystal; 1% Scout statue; 1% Ancient Doll); this effect has a 5 s trigger cooldown.
-- 【Energy Drain】Picking up an edible item (except glow mushroom, sports drink, medicinal root, mandrake, Pandora's lunchbox and Cure-All; aloe vera counts as edible) destroys it immediately, reduces all your negative statuses by 2.5 (petrify by 3) and grants +5 extra stamina; this effect has a 3 s trigger cooldown; every 12 triggers (a pickup identical to the previous edible pickup does not count toward the tally) a bonus roll: 50% Cure-All, 40% Pandora's lunchbox, 10% dynamite (empty inventory slot first, otherwise the main hand).
+- 【Equivalent Exchange】Picking up a tool item (rope, piton, rope gun, chain shooter, rescue hook, anti-gravity rope, anti-gravity rope gun, bandages, first-aid kit, antidote, balloon, dynamite, lantern, candle, magic bean, scout cannon, portable stove, heat pack, sunscreen, parasol, glider, parachute, binoculars, compass, pirate compass, bugle, ritual dagger) adds +10 to one random negative status (injury / hunger / poison / spores / heat / cold / cobweb / curse / petrify; petrify is an integer +10) and turns the tool into another random item (30% stone; 25% medicinal root / magic bean; 15% rope / energy drink / sports drink; 10% piton / rope gun / chain shooter / scout cannon / rescue hook; 7.5% balloon / bunch of balloons; 5% anti-gravity rope / anti-gravity rope gun / anti-gravity cannon / mandrake; 3% Pandora's lunchbox; 2.5% dynamite / strange crystal; 1% Scout statue; 1% Ancient Doll); this effect has a 5 s trigger cooldown. Only the pickup action triggers it; taking items out of a backpack / fanny pack does not.
+- 【Energy Drain】Picking up an edible item (except glow mushroom, sports drink, medicinal root, mandrake, Pandora's lunchbox and Cure-All; aloe vera counts as edible) destroys it immediately, reduces all your negative statuses by 2.5 (petrify by 3) and grants +5 extra stamina; this effect has a 3 s trigger cooldown; every 12 triggers (a pickup identical to the previous edible pickup does not count toward the tally) a bonus roll: 50% Cure-All, 40% Pandora's lunchbox, 10% dynamite (empty inventory slot first, otherwise the main hand). Only the pickup action triggers it; taking items out of a backpack / fanny pack does not.
 - 【Philosopher's Stone】Every 12 stones gained through 【Equivalent Exchange】 triggers one special roll on the 12th stone: 25% Scout statue, 10% Ancient Doll, 5% one of the five Scout gems, 60% the stone vanishes, all your negative statuses are cleared, +100 extra stamina and one invincibility.
 - 【Forbidden Alchemy】When carrying another player: 70% turns that player into a skeleton and gives you +20 curse; otherwise a Cursed Skull is forced on that player and a zombie spawns in place.
 34. **Trickster**
 - Keywords: Periodic area candy · Trick on full inventories · Pickup conversion · Sugar penalty
     - "Halloween knocker: candy to players in range on a timer, granting you extra stamina when it lands; a full inventory gets tricked — one item is snatched or Pandora strikes repeatedly; edible pickups turn into candy, but eating candy costs injury from cavities."
 - 【Sugar】Every 123 s, every other player within 30 m receives 1 random candy (placed into an empty item slot): mixed nuts (weight 5, same below) / marshmallow (3) / big lollipop (1); each player who successfully receives candy grants you +5 extra stamina. Edible pickups are replaced by a random candy (glow mushroom / mixed nuts / marshmallow / big lollipop / Cure-All / Pandora's lunchbox are exempt).
-- 【Trick】If an affected player's inventory is full when 【Sugar】 triggers, they receive no candy; instead they gain +15 drowsiness and one special roll: 70% one random item from their inventory is transferred to the Trickster (the item is destroyed at their end first, then given to the Trickster — empty item slot first, otherwise the equipped backpack / fanny pack, and if both are full it is spawned at the Trickster's feet; multiple transfers are queued 1 s apart); 30% the player is hit with 3 Pandora effects in a row (1 s apart). Each affected player also gives the Trickster +5 drowsiness.
+- 【Trick】If an affected player's inventory is full when 【Sugar】 triggers, they receive no candy; instead they gain +15 drowsiness and one special roll: 70% one random item from their inventory is transferred to the Trickster (the item is destroyed at their end first, then given to the Trickster — empty item slot first, otherwise the equipped backpack / fanny pack, and if both are full it is spawned at the Trickster's feet; multiple transfers are queued 1 s apart; the Challenger's golden grapnel cannot be transferred); 30% the player is hit with 3 Pandora effects in a row (1 s apart). Each affected player also gives the Trickster +5 drowsiness.
 - 【Cavity】Each time you eat marshmallow or big lollipop, +2.5 injury.
 
 ---
@@ -254,10 +266,10 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 
 1. **先驱**
 - 关键词：每关随机道具、一次性昏迷复活、高饥饿消耗、无限周期加速
-    - “开路先锋：每关获得随机道具背包；首次昏迷将完全清除负面复活；*高代谢*迫使你不断管理饥饿与冲刺”
+    - “开路先锋：每关获得随机道具背包；首次昏迷将完全清除负面复活；*高代谢*迫使你不断管理饥饿与加速”
 - 【开路】每次进入新关卡时，自动装备一个装满4件物品的背包；如果原本背着背包，旧背包连同内容物会一起被覆盖。背包内物品在绳索（权重10，后同）、岩钉（7）、童军饼干（2）、锁链发射器（2）、救援抓钩（2）、反重力炮（1）中按各自权重独立随机抽取，允许重复
 - 【不屈】昏迷时立即清除所有负面状态，每局仅一次（各玩家独立）
-- 【高代谢】每20秒固定+2.5饥饿值，并取代游戏默认的自然饥饿增长；每40秒获得一次加速，加速时长约10秒（即能量饮料，且加速结束时会清除掉25困倦）
+- 【高代谢】每20秒+2.5饥饿；每40秒获得一次加速效果（能量饮料，且加速结束时会清除25困倦）
 2. **领袖**
 - 关键词：范围增益、开局负债、绑定全员生死、亡语激励、额外神秘物品
     - “团队核心：周期强力范围增益，使玩家获得额外体力、治疗损伤、补充饥饿、减少困倦；自身诅咒石化随全员生死波动；自身死亡触发全员激励；全员存活时，自己开启雕像可获额外物品”
@@ -265,14 +277,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【神启】全员存活时开启古老雕像可额外获得1件神秘物品；物品会优先放进领袖的物品栏空位，当3个物品栏都满时改为在篝火旁固定生成，避免滚落山下
 - 【圣洁】任何玩家开启古老雕像时，都会按当时人数情况调整领袖的状态：每死亡1人，领袖+5诅咒、+10石化（会继承）；每有1人存活，领袖-2.5诅咒（存活人数默认配置不把领袖本人算在内）
 - 【宿命】开局初始自带20诅咒、20石化、30额外体力
-- 【士气】领袖死亡时，所有仍存活的玩家立刻+10诅咒、+10石化、+30额外体力，并获得一次（约10秒）的加速效果；领袖复活时，这些玩家-10诅咒、-10石化（负面消除）
+- 【士气】领袖死亡时，所有仍存活的玩家立刻+10诅咒、+10石化、+30额外体力，并获得一次加速效果；领袖复活时，这些玩家-10诅咒、-10石化（负面消除）
 3. **后勤**
-- 关键词：周期随机补给、开局背包、初始高石化
+- 关键词：周期随机补给、开局背包、初始高石化、特殊羁绊
     - “移动补给：开局自带随机背包；定时获得随机物资；初始诅咒与较高石化需谨慎管理；与【炊事员】有特殊羁绊”
 - 【紧急空投】默认每90秒获得1件随机物品；三个物品栏都满时不发放
 （默认物品池：绳索，岩钉，提灯，火把，遮阳伞，信号弹，救援抓钩，滑翔伞，自动降落伞，绳索枪，链索发射器，便携炉灶，气球，气球束，解毒剂，芦荟，暖宝宝，防晒霜，绷带，药用根茎，急救包，童军饼干、能量饮料、运动饮料、罗盘、海盗罗盘、旅行指南、望远镜、蜡烛、飞盘、石头、童子军大炮、宾邦）
 - 【备战充分】开局初始默认50%概率装备一个背包，50%概率装备一个喷气背包
 - 【积损】开局初始自带10诅咒、70石化；复活会回到70石化
+- 本局已有炊事员时，后续所有玩家被随机分配到后勤的权重默认+50%；开局分配、中途加入与转职均生效（每个方向只加成一次）
 4. **医生**
 - 关键词：每关医疗物资、范围减伤解毒、队友死亡自伤惩罚
     - “随队医护：每关获得随机医疗物资背包；近身小范围持续减伤解毒；队友阵亡会触发自伤惩罚”
@@ -281,9 +294,11 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【毒理学】每3秒对半径5米内的所有玩家-2.5中毒、-2.5孢子，对医生自己的削减量默认倍率为1，即与队友相同
 - 【共情】每有队友死亡时，医生自身受到10损伤（本效果存在5秒冷却：每5秒最多因本效果受伤一次——检测到损伤后5秒内不会再受到本效果损伤）
 5. **刺客**
-- 关键词：初始武器、匕首吹箭、拾取转化
-    - “生死问题：开局自带仪式匕首与吹箭筒；拾取物品概率变为武器；杀人还是救人，这是一个问题”
+- 关键词：初始武器、匕首吹箭、拾取转化、契约羁绊、藏刃加速
+    - “生死问题：开局自带仪式匕首与吹箭筒；拾取物品概率变为武器；每关与最近玩家结成契约，靠近获得周期相互增益、若其死亡则有诅咒惩罚；物品栏全为武器时，周期获得加速”
 - 【刺杀】开局初始自带1把仪式匕首、1个吹箭筒；拾取起任何物品都有10%概率变成仪式匕首（权重1）或吹箭筒（权重1）（默认部分特殊物品不受影响：诡异菇、仪式匕首、吹箭筒、信号棒、奇怪水晶、童军的毅力、童军的进取、童军的盛情、童军的野心、童军的荣耀）
+- 【契约】每次进入新关卡时，指定距离最近的存活其他玩家为「委托人」（旧委托先失效），并提示刺客、委托人与主机；每30秒，若自身在其15米内，自身+7.5额外体力、委托人−5各项负面（损伤/中毒/孢子/寒冷/炎热/困倦/蛛网/捕蝇草）；委托人每次死亡，自身+10诅咒；若委托人整关未死亡，进入下一关时清除诅咒/石化以外的所有负面并+100额外体力
+- 【藏刃】每30秒检测一次，若3个物品栏全为武器（仪式匕首/吹箭筒），立即获得一次加速；加速结束时会清除因此产生的困倦
 6. **皮拉·潘多拉之子**
 - 关键词：范围潘多拉、拾取转化、概率消失、持续自增诅咒
     - “混沌之子：持续向周围散播潘多拉效果；拾取物品半变魔盒半消失；自身诅咒持续叠加”
@@ -303,14 +318,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 9. **M**
 - 关键词：负面状态转化、无负面周期惩罚、周期负面耐受
     - “负面转化：受到绝大部分负面状态时，等量转化额外体力；身上无负面状态则周期损失额外体力；对特定负面状态有耐受”
-- 【享受】受到损伤、中毒、孢子、荆棘、炎热、寒冷、蛛网、箭、捕蝇草这些负面状态时，获得等量（即默认倍率为1）额外体力；每60秒检测一次自身状态，若无任何特定负面状态（损伤、中毒、孢子、荆棘、炎热、寒冷、蛛网、箭、捕蝇草），-10额外体力
+- 【享受】受到损伤、中毒、孢子、荆棘、炎热、寒冷、蛛网、箭、捕蝇草这些负面状态时，获得等量（即默认倍率为1）额外体力；每60秒检测一次自身状态，若无任何特定负面状态（损伤、中毒、孢子、荆棘、炎热、寒冷、蛛网、箭、捕蝇草），-20额外体力
 - 【耐受】每10秒-5特定负面状态（损伤、中毒、孢子、荆棘、炎热、寒冷）
 10. **童军**
-- 关键词：开局随机物资腰包、独行流血、集体行动、同伴增益
-    - “结伴而行：开局自带随机物资腰包；落单独行持续流血与饥饿；需和玩家结伴同行缓解，与同职业【童军】或【领袖】有加强羁绊”
+- 关键词：开局随机物资腰包、独行流血、集体行动、同伴增益、开箱增益
+    - “结伴而行：开局自带随机物资腰包；落单独行持续流血与饥饿；需和玩家结伴同行缓解，与同职业【童军】或【领袖】有加强羁绊；开箱可恢复少量饥饿与损伤”
 - 【行李】开局初始默认装备一个滑稽背包，滑稽背包中会有2个随机物品（不重复）
 （物品池：童军饼干、大棒棒糖、飞机餐、热狗肠、棉花糖、混合坚果、燕麦棒、黄雪莓、红脆莓、黄莓蕉、小小蛋、能量饮料、运动饮料、绳索、奶白金、绷带、急救箱、气球、一束气球、滑翔伞、自动降落伞、太阳伞、照明棒、提灯、海盗罗盘、望远镜、篮球、罗盘、飞盘、火炬、石头、护照、宾邦）
 - 【集体】默认每20秒+2.5损伤、+2.5饥饿；自身半径25米内有其他玩家（无童军或领袖）时，每20秒-2.5损伤、每50秒-2.5饥饿；自身半径25米内有其他童军或领袖时，每15秒-2.5损伤、每30秒-2.5饥饿、+5额外体力
+- 【开箱】每次开箱时-5饥饿、-5损伤
 11. **旗手**
 - 关键词：检查点旗标、插旗范围清负、自身插旗石化、全员随机增益、团队爆发
     - “团队旗手：每关获得检查点旗标；自身插旗立即范围清除负面，三秒后全员获得随机增益效果；自身每次插旗增加石化”
@@ -341,7 +357,7 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 15. **大法师**
 - 关键词：周期卷轴、双形态、随机效果、负面代价
     - “随机施法：定时获得卷轴，打开随机触发效果并增加自身石化/诅咒；人类形态效果偏辅助，骷髅形态效果高收益高代价”
-- 【魔法卷轴】每3分钟会获得1个卷轴（优先放入空物品栏，已满则直接脚下生成），（若自身为人类）每次打开卷轴都会立即使自身+5石化，并在3秒后随机触发下列各种效果中的1种：
+- 【魔法卷轴】每150秒会获得1个卷轴（优先放入空物品栏，已满则直接脚下生成），（若自身为人类）每次打开卷轴都会立即使自身+5石化，并在3秒后随机触发下列各种效果中的1种：
     - 【强化】自身半径15米内的玩家（包括自己）获得一次加速效果（能量饮料）
     - 【激化】自身半径15米内的玩家（包括自己）获得一次无限体力效果（大棒棒糖）
     - 【固化】自身半径15米内的玩家（包括自己）获得一次无敌效果（奶白金）
@@ -351,15 +367,15 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
     - 【反重】接下来的10秒内，自身半径20米内的玩家（包括自己）每5秒在脚下生成1个反重力场
     - 【传送】将自身半径10米内的玩家（包括自己）传送至自身半径50米外的随机一名玩家处
     - 【苏生】随机复活1名玩家（在身边）（童军雕像），如果没有死亡玩家可复活则自身清除所有负面状态
-- 【黑魔法】若自身为骷髅，则每次打开卷轴都会立即使自身+5诅咒并立即触发卷轴效果，卷轴的各种可触发效果将会被替换为以下效果，并且每次可能随机触发不止一种效果（即触发数量下限1，上限2，有间隔1秒，再连锁触发一种效果的默认概率为30%）：
+- 【黑魔法】若自身为骷髅，则每次打开卷轴都会立即使自身+2.5诅咒并立即触发卷轴效果，卷轴的各种可触发效果将会被替换为以下效果，并且每次可能随机触发不止一种效果（即触发数量下限1，上限2，有间隔1秒，再连锁触发一种效果的默认概率为30%）：
     - 【血祭】自身半径15米内的人类玩家+10损伤、+20额外体力并获得一次加速效果；每有1名玩家受到此效果影响，自身+2.5诅咒、+25额外体力；自身获得一次加速效果与无敌效果
-    - 【献祭】自身半径15米内的随机1名玩家（不包括自己）被使用诅咒头骨，自身获得一次加速+无限体力+无敌效果、+5诅咒
+    - 【献祭】自身半径15米内的随机1名玩家（不包括自己）被使用诅咒头骨，自身获得一次加速+无限体力+无敌效果、+7.5诅咒
     - 【易位】与自身半径50米外的随机一名玩家互换位置，若没有玩家符合条件，则会获得1个曲迁菇
     - 【天灾】随机1名玩家脚下生成一个龙卷风（只存在5秒），自身获得一次无敌效果并在身上绑2个一束气球
     - 【虫灾】自身半径15米内的玩家（包括自己）头顶上方生成1只甲虫，自身获得1个蜂巢
     - 【尸变】自身半径15米内的随机1名人类玩家（不包括自己）+100孢子，自身获得1个曼德拉草并+2.5诅咒；如果没有符合条件的玩家则改为在自身半径3米外生成1个僵尸
     - 【还魂】随机复活1名玩家（在身边）且该玩家变为骷髅（骸骨之书），如果没有死亡玩家可复活，则自身半径10米外生成1个童军领队（追击持续15秒）
-    - 【反噬】自身半径15米内玩家（包括自己）+10诅咒、+10石化
+    - 【反噬】自身半径15米内玩家（包括自己）+5诅咒、+10石化
 16. **挑战者**
 - 关键词：初始高负面、自带黄金抓钩、抓人高惩罚、潘多拉免疫
     - “立体机动：初始高诅咒高石化需谨慎管理；开局自带黄金抓钩与滑翔翼；使用抓钩勾中玩家会立即触发高损伤惩罚；免疫【潘多拉之子】且拾取的潘多拉餐盒直接消失”
@@ -372,44 +388,52 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【自带厨具】开局初始自带1个便携烤炉，每5分钟获得1个便携烤炉
 - 【手暖炉】手持便携烤炉时，每1秒+2.5炎热
 - 【烹饪】本局每烤制一次物品，-2.5饥饿
-- 【煤气中毒】本局每烤制3次物品，+10中毒
+- 【煤气中毒】本局每烤制5次物品，+10中毒
 - 【破坏大师】每1分钟内，烤制非食物物品时触发一次+10额外体力
 18. **炊事员**
-- 关键词：便携烤炉、生食烹饪、群体增益、熟食增益、生食惩罚、饥饿昏迷
+- 关键词：便携烤炉、生食烹饪、群体增益、熟食增益、生食惩罚、饥饿昏迷、特殊羁绊
     - “饮食保障：定时获得便携烤炉；烤熟生食可为周围回饥饿与体力；食用熟食有额外收益，食用生食有较大惩罚；附近有人饥饿会致困昏迷；与【后勤】有特殊羁绊”
 - 【后勤保障】每次进入新关卡时，自动获得1个便携烤炉；每3分钟获得一个便携烤炉（优先放入空物品栏，已满则直接在脚下生成）；自身半径30米内存在后勤时，每90秒会获得一个随机食物，三个物品栏都满时不发放，且不会塞主手（参考后勤【紧急空投】）
 - 【饮食供给】每次烤制（未烤过的）食物时，自身半径15米内的所有玩家（包括自己）-5饥饿、+5额外体力
 - 【食品安全】每次食用烤熟的食物后额外-2.5饥饿、-2.5损伤、+10额外体力
 - 【创伤应激】每次食用未烤熟的食物（诡异菇、能量饮料、奶白金、大棒棒糖除外）后+10损伤、+20中毒、+30困倦；若自身半径15米内存在饥饿值＞30的玩家（包括自身）时，每3秒+5困倦
+- 本局已有后勤时，后续所有玩家被随机分配到炊事员的权重默认+50%；开局分配、中途加入与转职均生效（每个方向只加成一次）
 19. **和平主义者**
-- 关键词：踢击替代拉人、踢中回体、踢空困倦、初始诅咒
-    - “并非和平：右键拉人变为踢人；踢中玩家获得额外体力，踢空加困倦；开局自带诅咒”
+- 关键词：踢击替代拉人、踢中回体、踢空困倦、昏迷治疗、三连踢加速、初始诅咒
+    - “并非和平：右键拉人变为踢人；踢中玩家获得额外体力，踢空加困倦；踢中昏迷玩家由特殊治疗；连续踢中同一人三次可送其一次加速；开局自带诅咒”
 - 【和平？】开局初始自带20诅咒；右键的拉人变为踢人动作；每踢中一次玩家+5额外体力，若踢人未踢中玩家则-5额外体力、+20困倦
+- 【和平！】踢中「昏迷倒地」的玩家不再使其倒地，改为使其各项负面-2.5（损伤/中毒/孢子/寒冷/炎热/困倦/蛛网/捕蝇草，不含饥饿、诅咒、石化）；10秒内连续踢中同一名非昏迷玩家3次，则3秒后使其获得一次加速；中途踢中他人或超时都会重新计数
 20. **仓鼠**
-- 关键词：开局背包、物品囤积、负重奖励、周期加速、额外体力
-    - “负重前行：开局自带背包；负重过半达标后，周期获得加速与额外体力”
+- 关键词：开局背包、物品囤积、负重奖励、周期加速、额外体力、清仓止损
+    - “负重前行：开局自带背包；负重过半达标后，周期获得加速与额外体力；受到重击时会消耗背包内物品抵消伤害”
 - 【我全都要】开局初始默认装备一个背包；自身负重≥50时，每10秒获得一次加速效果、每20秒+5额外体力
+- 【清仓止损】每次受到≥20损伤时，立即消耗已装备背包中的1个物品（优先食物）并完全抵消本次损伤；未装备背包或背包为空则不触发；该效果默认有300秒触发冷却
 21. **救火队员**
-- 关键词：昏迷救援、传送无敌、救起加速、背人治疗、死亡惩罚
-    - “火线救援：队友昏迷将自动传送并获得一次无敌，背起再获得一次加速与大量额外体力；背起玩家时治疗双方；有玩家死亡会获得石化惩罚”
-- 【温暖臂膀】背起玩家时，每20秒自身与自身背着的玩家-2.5损伤
-- 【火线救援】每当有玩家进入昏迷状态，3秒后自身（救火队员）将获得一次无敌效果，并传送至昏迷玩家处，在背起此名昏迷玩家后（自身）立即获得一次加速效果、+50额外体力；本效果默认有10秒触发冷却，并且在自身背着玩家时无法触发
-- 【尽职尽责】每有人类玩家死亡，自身+15石化（该效果默认有30秒冷却）
+- 关键词：昏迷救援、传送无敌、救起加速、背人治疗、自身减负、死亡惩罚
+    - “火线救援：队友昏迷将自动传送并获得一次无敌，背起再获得一次大量增益与再一次无敌；背人时持续削减被背者负面状态；自身周期削减负面；有玩家死亡会有惩罚”
+- 【温暖臂膀】背起玩家时，每20秒使自身背着的玩家-2.5所有负面状态（损伤/中毒/孢子/寒冷/炎热/困倦/蛛网/捕蝇草，不包括饥饿、诅咒、石化）
+- 【火线救援】每当有玩家进入昏迷状态，3秒后自身（救火队员）将获得一次无敌效果，并传送至昏迷玩家处，在背起此名昏迷玩家后（自身）立即获得一次加速效果、-5石化、+70额外体力并再获得一次无敌效果；本效果默认有10秒触发冷却，并且在自身背着玩家时无法触发
+- 【尽职尽责】每有人类玩家死亡，自身+10石化（该效果默认有30秒冷却），且本局内每名玩家的首次死亡不会触发此效果；当自身石化≥50时，本效果的每次+10石化改为+20困倦
+- 【精壮体魄】自身每8秒-2.5所有负面状态（损伤/中毒/孢子/寒冷/炎热/困倦/蛛网/捕蝇草，不包括饥饿、诅咒、石化）
 22. **自恋狂**
-- 关键词：防晒喷雾、每关刷新、强制覆盖、防晒回体、用完额外效果
-    - “精致防晒：每关获得三瓶防晒喷雾，强制覆盖物品栏；获得防晒奖励额外体力，每次用完防晒喷雾会额外奖励额外体力并积累石化”
+- 关键词：防晒喷雾、每关刷新、强制覆盖、使用增益、特殊加成、精致层数、完美妆容
+    - “精致防晒：每关获得三瓶防晒喷雾，强制覆盖物品栏；获得防晒时回体并附带温暖，用完防晒喷雾累积*精致*层数并获得石化，死亡则层数清零，每三瓶一次无限体力；食用部分物品有特殊加成；*精致*层数满时触发特殊增益，周期获得加速与无敌”
 - 【化妆盒】每次进入新关卡，自动获得3个防晒喷雾（强制覆盖3个物品栏）
-- 【精致】开局初始自带10诅咒；每次获得（防晒喷雾）防晒状态时，+20额外体力（该效果默认存在5秒冷却）；每使用完1瓶防晒喷雾，+30额外体力
+- 【精致】开局初始自带10诅咒；每次获得（防晒喷雾）防晒状态时，+20额外体力（默认5秒冷却）并获得温暖（暖宝宝）；每使用完1瓶防晒喷雾，+30额外体力，并使【精致】层数+1（层数整局累计、默认上限为6，死亡清零）；每使用完3瓶防晒喷雾，获得一次无限体力（每关独立计数且每关仅一次）
 - 【化学中毒】每使用完1瓶防晒喷雾+10石化
+- 【医美】每次食用药用根茎后，+5额外体力、-5石化；每次使用芦荟后，获得一次加速效果；每次食用半个椰子后，+7.5额外体力；每次食用万灵药后，+50额外体力、-5石化
+- 【完美妆容】每60秒检测一次，若【精致】层数=6，获得一次加速效果与无敌效果
 23. **独狼**
-- 关键词：独行奖励、结伴惩罚、半径检测
-    - “单人模式：离人够远时周期奖励额外体力；靠近他人持续困倦”
-- 【独行长路】每30秒，自身半径50米内无其他玩家时，+10额外体力；自身半径15米内存在其他玩家时，每3秒+2.5困倦
+- 关键词：独行增益、结伴困倦、营火豁免、独狼层数、归队爆发增益、特殊层数减伤
+    - “单人模式：远离他人时周期获得额外体力并累积*独狼*层数；靠近他人立即消耗全部层数，使附近玩家获得对应量额外体力与困倦降低（特殊层数及以上额外一次加速），并持续困倦；山顶营火附近不困倦；特殊层数及以上独行有周期减伤”
+- 【独行长路】每30秒，自身半径50米内无其他玩家时，+10额外体力，并使【独狼】层数+1；自身半径15米内存在其他玩家时，每3秒+2.5困倦；自身处于前四关篝火的半径30米内时，本效果不会生效；每60秒，若【独狼】层数≥6，自身-2.5损伤
+- 【独狼归队】自身半径15米内存在其他玩家时，立即消耗已有的全部【独狼】层数，并使自身半径20米内的所有玩家（不包括自己）+(5×层数)额外体力、-30困倦；若此次消耗的【独狼】层数≥6，则额外使受影响玩家获得一次加速效果；以上影响效果默认有90秒冷却（冷却期间【独狼】层数仍会正常触发消耗，但无法使玩家获得相应的增益效果）
 24. **炮手**
-- 关键词：童子军大炮、每关与周期获得、受伤炸药、主手风险
-    - “重火力者：每关获得童子军大炮；定时获得童子军大炮；受伤就会获得炸药，且物品栏满时会直接塞入主手”
+- 关键词：童子军大炮、每关与周期获得、受伤炸药、主手风险、炮击加成
+    - “重火力者：每关获得童子军大炮；定时获得童子军大炮；受伤就会获得炸药，且物品栏满时会直接塞入主手；自身与附近玩家使用童子军大炮被发射后立即获得加速与气球”
 - 【开炮】每次进入新关卡时，自动获得1个童子军大炮；每3分钟获得一个童子军大炮
 - 【炸膛】每次受伤时（损伤值增加时）立即获得一个炸药（优先放入空物品栏，物品栏已满会塞主手）
+- 【火力】自身半径15米内的玩家（包括自己）使用童子军大炮并被发射后，立即获得一次加速效果并绑上2个气球（10秒后自动强制清除）
 25. **乐队成员**
 - 关键词：喇叭乐器、演奏范围增益、拾取转化、库存奖励、初始诅咒、特殊转职
     - “演奏乐队：拾取物品概率变乐器，库存与演奏可范围奖励额外体力；库存集齐三种乐器有额外加速奖励，且给予他人有低概率将其转职”
@@ -447,13 +471,13 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【轻飘飘】开局初始自身会绑上2个气球，之后每过2分钟会再次绑上2个气球；拾取气球或一束气球会直接消失
 - 【飞起来】拾取非食物物品与部分特殊物品以外的物品，有20%概率变为火箭背包，10%概率变成喷气背包（概率判定成功时，拾取物品消失，并在脚下生成一个火箭背包或喷气背包）（默认部分特殊物品不受影响：诡异菇、火箭背包、喷气背包、信号棒、奇怪水晶、童军的毅力、童军的进取、童军的盛情、童军的野心、童军的荣耀）
 - 【太空食品安全】只能食用包装食物与烤熟的食物，每次食用不符合条件的食物会+20中毒（不包括诡异菇、万灵药）
-- 【我去，老美的NASA这么厉害】每5秒，-5炎热、-5寒冷；每次获得（有增加）蛛网、捕蝇草时，额外+2.5相应值
+- 【我去，老美的NASA这么厉害】每5秒，-5炎热、-5寒冷；每次获得（有增加）蛛网、捕蝇草时，额外+20相应值
 29. **榔王**
 - 关键词：周期荔莓、食用奖励、非莓惩罚、进食损伤、特殊转职
-    - “大果嚼嚼：定时获得青/紫荔莓；食用青荔莓获得冲刺效果、紫荔莓则给无限体力；食用其他食物加困倦；每次进食固定损伤；他人多次连吃荔莓会被强制同化”
+    - “大果嚼嚼：定时获得青/紫荔莓；食用青荔莓获得冲刺效果、紫荔莓则给无限体力；食用其他食物加困倦，较久不吃荔莓会困倦；每次进食固定损伤；他人多次连吃荔莓会被强制同化”
 - 【精品大果】（整两口！）每100秒，获得一个青荔莓（默认物品权重为10，后同）或紫荔莓（5）（优先放入空物品栏，已满则直接在脚下生成）；自身每次食用青荔莓后，获得一次加速效果；食用紫荔莓后，获得一次无限体力效果
-- 【上瘾】（这个没劲啊）每次食用除各种荔莓以外的食物后，+15困倦
-- 【纤维化】（默哀）每次食用物品后，+2.5损伤（诡异菇、万灵药、能量饮料、奶白金、大棒棒糖除外）
+- 【上瘾】（这个没劲啊）每次食用除各种荔莓以外的食物后，+15困倦；超过300秒未食用任何荔莓时，每3秒+2.5困倦
+- 【纤维化】（默哀）每次食用**食物**后，+2.5损伤（诡异菇、万灵药、能量饮料、奶白金、大棒棒糖除外）；使用岩钉、防晒喷雾等道具不会触发
 - 【没吃的赶紧戒】（你也整两口）本局有榔王时，其他玩家若连续三次以上食用任意荔莓（连续次数＞3），该玩家将强制转职为榔王
 30. **程序员**
 - 关键词：周期获得昆虫、额外体力溢出取模、夜间加速、独行清负、职业效果复制
@@ -464,8 +488,8 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 - 【开挂】每10秒检测一次，如果自身半径30米内没有其他玩家，就使自身任意一个随机负面状态-2.5（包括损伤、孢子、中毒、睡眠、寒冷、炎热）；每3分钟检测一次，若自身没有任何负面状态（损伤、孢子、中毒、睡眠、寒冷、炎热）且物品栏中没有任意昆虫BUG（蜱虫、蝎子、早起虫儿），则获得在场随机一名玩家当前职业的随机一个非负面职业效果，持续有效3分钟直至下一次检测
 31. **混乱末影人**
 - 关键词：传送、曲迁菇、负面状态、周期检测
-    - “混乱传送：周期检测自身状态，若特定负面状态增加则与随机一名其他玩家互换位置，否则获得曲迁菇；拾取物品较高概率直接消失并触发潘多拉；饮用运动饮料与万灵药有惩罚，接触地图水体还会额外随机传送；积攒曲迁菇有惩罚”
-- 【传送】每30秒检测、记录自身当前所有（负面）状态值并比对上一次记录的状态值，若检测到某特定（负面）状态相比上一次检测有增加，则与随机一名其他玩家互换位置（检测的特定状态每150秒更换一种，检测状态池有损伤、炎热、寒冷、中毒、孢子、荆棘、困倦、诅咒、石化、箭），否则获得一个曲迁菇（优先放入空物品栏，已满则不获得）
+    - “混乱传送：周期检测自身状态，若特定负面状态发生变化则与随机一名其他玩家互换位置，否则获得曲迁菇；拾取物品较高概率直接消失并触发潘多拉；饮用运动饮料与万灵药有惩罚，接触地图水体还会额外随机传送；积攒曲迁菇有惩罚”
+- 【传送】每30秒检测、记录自身当前所有（负面）状态值并比对上一次记录的状态值，若检测到某特定（负面）状态相比上一次检测有变化，则与随机一名其他玩家互换位置（检测的特定状态每150秒更换一种，检测状态池有损伤、炎热、寒冷、中毒、孢子、荆棘、困倦、诅咒、石化、箭），否则获得一个曲迁菇（优先放入空物品栏，已满则不获得）
 - 【混乱】拾取物品时，有50%概率物品直接消失，并强制对自身使用一次潘多拉餐盒（默认部分特殊物品不受影响：诡异菇、曲迁菇、潘多拉餐盒、信号棒、奇怪水晶、童军的毅力、童军的进取、童军的盛情、童军的野心、童军的荣耀）
 - 【末影】每次食用运动饮料或万灵药后，+20损伤；死亡时，在尸体处生成一个曲迁菇；每5秒检测一次：若自身处于水中（如海滩、森蕈、雾沼的水体），+10损伤，并立即传送随机一名玩家处；若自身物品栏与装备的背包中曲迁菇总数量＞1，+20困倦；自身直接丢弃曲迁菇时，该曲迁菇会立即消失（被清除），蓄力扔出则正常生效
 32. **石像鬼**
@@ -479,13 +503,13 @@ Class introduction — applies to the **RollOfTheScout** mod, version **1.1.0** 
 33. **炼金术士**
 - 关键词：工具转化、随机负面、食物炼化、周期强力炼制、背人炼成
     - “等价炼成：拾取工具时获得随机负面并转化为随机物品；拾取可食用物品会转化为负面清除与额外体力，每12次会有特殊奖励；每炼制出12石头将触发一次特殊强力炼制；背起玩家会将其变为骷髅，或将其炼化为尸”
-- 【等价交换】拾取工具物品（绳索、岩钉、绳索炮、锁链发射器、救援抓钩、反重绳索、反重绳索炮、反重力炮、绷带、急救箱、解毒剂、气球、炸药、提灯、烛台、魔豆、童子军大炮、便携烤炉、暖宝宝、防晒喷雾、太阳伞、滑翔伞、自动降落伞、望远镜、罗盘、海盗罗盘）时，+10随机负面状态（状态池：饥饿、损伤、中毒、孢子、炎热、寒冷、蛛网、诅咒、石化；石化为整数+10），并使工具变为其他的随机物品（30%为石头，25%为药用根茎/魔豆，15%为绳索/能量饮料/运动饮料，10%为岩钉/绳索炮/锁链发射器/童子军大炮/救援抓钩，7.5%为气球/一束气球，5%为反重绳索/反重绳索炮/反重力炮/曼德拉草，3%为潘多拉餐盒，2.5%为炸药/奇怪水晶，1%为童军雕像，1%为古老玩偶）；该效果有5秒触发冷却
-- 【能量汲取】拾取可食用物品（诡异菇、运动饮料、药用根茎、曼德拉草、潘多拉餐盒、万灵药除外；芦荟也算可食用）时，会直接将其销毁，并使自身所有负面状态-2.5（石化-3）、+5额外体力；该效果有3秒触发冷却；每触发12次（若与上一次拾取的可食用物品相同，则此次拾取不计入次数累计）进行一次特殊判定：50%概率获得一瓶万灵药，40%概率获得一个潘多拉餐盒，10%概率获得一个炸药（优先放入空物品栏，已满则直接塞主手）
+- 【等价交换】拾取工具物品（绳索、岩钉、绳索炮、锁链发射器、救援抓钩、反重绳索、反重绳索炮、绷带、急救箱、解毒剂、气球、炸药、提灯、烛台、魔豆、童子军大炮、便携烤炉、暖宝宝、防晒喷雾、太阳伞、滑翔伞、自动降落伞、望远镜、罗盘、海盗罗盘、小号、仪式匕首）时，+10随机负面状态（状态池：饥饿、损伤、中毒、孢子、炎热、寒冷、蛛网、诅咒、石化；石化为整数+10），并使工具变为其他的随机物品（30%为石头，25%为药用根茎/魔豆，15%为绳索/能量饮料/运动饮料，10%为岩钉/绳索炮/锁链发射器/童子军大炮/救援抓钩，7.5%为气球/一束气球，5%为反重绳索/反重绳索炮/反重力炮/曼德拉草，3%为潘多拉餐盒，2.5%为炸药/奇怪水晶，1%为童军雕像，1%为古老玩偶）；该效果有5秒触发冷却。仅「拾取」动作触发，从背包/滑稽背包取出物品不会触发
+- 【能量汲取】拾取可食用物品（诡异菇、运动饮料、药用根茎、曼德拉草、潘多拉餐盒、万灵药除外；芦荟也算可食用）时，会直接将其销毁，并使自身所有负面状态-2.5（石化-3）、+5额外体力；该效果有3秒触发冷却；每触发12次（若与上一次拾取的可食用物品相同，则此次拾取不计入次数累计）进行一次特殊判定：50%概率获得一瓶万灵药，40%概率获得一个潘多拉餐盒，10%概率获得一个炸药（优先放入空物品栏，已满则直接塞主手）。仅「拾取」动作触发，从背包/滑稽背包取出物品不会触发
 - 【贤者之石】每累计通过【等价交换】获得12个石头，对第12个石头触发一次特殊判定：25%概率变为童军雕像，10%概率变为古老玩偶，5%概率变为童军的毅力/进取/盛情/野心/荣耀之一，60%概率石头消失并清空自身所有负面状态、+100额外体力、获得一次无敌效果
 - 【禁忌炼成】背起其他玩家时，70%概率将该玩家转换为骷髅并使自身+20诅咒，其余概率使该玩家强制使用诅咒头骨并原地生成一个僵尸
 34. **捣蛋鬼**
 - 关键词：周期范围发糖、满物品栏捣蛋、拾取转化、吃糖惩罚
     - “万圣敲门：定时给范围内的玩家发糖，成功使自身获得额外体力；若对方物品栏已满则捣蛋：随机抢走一件物品或连施潘多拉；拾取食物会变糖，但吃糖有蛀牙的损伤惩罚”
 - 【发糖】每123秒，使自身半径30米内的所有玩家（不包括自己）获得一个随机糖果（放入空物品栏）：混合坚果（权重5，后同）/棉花糖（3）/大棒棒糖（1）；每成功使一名玩家获得糖果，自身+5额外体力；拾取可食用物品会替换为随机糖果（诡异菇、混合坚果、棉花糖、大棒棒糖、万灵药、潘多拉餐盒不受影响）
-- 【捣蛋】若【发糖】触发时受影响的玩家物品栏已满，则不再使其获得糖果，改为使其+15困倦，并进行一次特殊判定：70%概率将该玩家物品栏中的随机一个物品转移至捣蛋鬼自身（玩家处的该物品销毁，再优先放入捣蛋鬼空物品栏，已满则放入其背包 / 滑稽背包，都已满则在其脚下生成；多次转移按1秒间隔依次发放），30%概率为该玩家连续施加3次潘多拉效果（间隔1秒）；每影响一名玩家，自身+5困倦
+- 【捣蛋】若【发糖】触发时受影响的玩家物品栏已满，则不再使其获得糖果，改为使其+15困倦，并进行一次特殊判定：70%概率将该玩家物品栏中的随机一个物品转移至捣蛋鬼自身（玩家处的该物品销毁，再优先放入捣蛋鬼空物品栏，已满则放入其背包 / 滑稽背包，都已满则在其脚下生成；多次转移按1秒间隔依次发放；挑战者的黄金抓钩无法被转移），30%概率为该玩家连续施加3次潘多拉效果（间隔1秒）；每影响一名玩家，自身+5困倦
 - 【蛀牙】每次食用棉花糖或大棒棒糖后，+2.5损伤

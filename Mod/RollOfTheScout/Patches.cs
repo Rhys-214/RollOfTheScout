@@ -11,11 +11,13 @@ namespace RollOfTheScout.Patches
     public static class CampfireLightPatch
     {
         /// <summary>对应 Campfire.Light_Rpc(bool updateSegment, float burningFor)。</summary>
-        public static void Postfix(bool updateSegment)
+        public static void Postfix(Campfire __instance, bool updateSegment)
         {
             if (!updateSegment) return;
             if (!PhotonNetwork.IsMasterClient) return;
             if (HostClassManager.Instance == null) return;
+            // 记录当前关卡篝火，供独狼【独行长路】的「篝火附近不生效」判定使用
+            if (__instance != null) HostClassManager.Instance.SetCurrentCampfire(__instance);
             HostClassManager.Instance.NotifyNewLevel();
         }
     }
@@ -2452,6 +2454,90 @@ namespace RollOfTheScout.Patches
             catch (System.Exception e)
             {
                 Plugin.Log.LogError($"[RollOfTheScout] 捣蛋鬼·处理食用事件时异常：{e.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 炮手·【火力】：感知「谁被童子军大炮发射」。
+    ///
+    /// 拦截点选原版 <c>ScoutCannon.RPCA_LaunchTarget(int targetID)</c>：
+    /// 它由「炮的所有者」以 <c>RpcTarget.All</c> 广播（原版 <c>LaunchPlayers</c> → <c>view.RPC(..., RpcTarget.All, ...)</c>），
+    /// 因此无论炮是谁放的，主机都必然收到 —— 满足「只装主机、客机零安装」的方案 B。
+    ///
+    /// 该方法带 <c>[PunRPC]</c>，运行时 PEAKERRpcInfo 会给它追加一个 <c>PhotonMessageInfo</c> 参数，
+    /// 精确签名匹配会失败，故 Plugin 侧用宽松解析（按名 + 首参 int）。
+    /// 本 Postfix 只声明需要的 <c>int targetID</c>，Harmony 允许忽略其余参数。
+    ///
+    /// 距离判定（被发射者 ↔ 炮手）、去重（同一玩家只结算一份）、加速与气球的具体实现
+    /// 全部在 <see cref="HostClassManager.OnCannonLaunched"/> 内完成。
+    /// </summary>
+    public static class GunnerCannonPatch
+    {
+        /// <summary>对应 ScoutCannon.RPCA_LaunchTarget(int targetID)。</summary>
+        public static void Postfix(int targetID)
+        {
+            try
+            {
+                if (!PhotonNetwork.IsMasterClient) return;
+                if (!ModConfig.General.Enabled.Value) return;
+                if (!ModConfig.Gunner.Enabled.Value) return;
+                if (HostClassManager.Instance == null) return;
+
+                HostClassManager.Instance.OnCannonLaunched(targetID);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogError($"[RollOfTheScout] 炮手·火力处理发射事件时异常：{e.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 童军·【开箱】：玩家打开行李箱（Luggage）时，若该玩家是童军则减少少量饥饿与损伤。
+    ///
+    /// 拦截点选原版 <c>Luggage.OpenLuggageRPC(bool spawnItems)</c>：
+    /// · 它是 <c>[PunRPC]</c>，由开箱者以 <c>RpcTarget.All</c> 广播（原版 <c>Interact_CastFinished</c>），
+    ///   因此主机必然收到，满足「只装主机、客机零安装」；
+    /// · 方法本身没有「开箱者」参数，开箱者由 PEAKERRpcInfo 追加的 <c>PhotonMessageInfo</c> 提供，
+    ///   这里通过 Harmony 的 <c>__args</c> 取出（避免依赖运行时参数名）；
+    ///   主机自己开箱时本地执行的 info.Sender 可能为空，退回 <c>PhotonNetwork.LocalPlayer</c>。
+    /// · <c>spawnItems == false</c> 是「中途加入时为角色预开箱」，不计入；<c>RespawnChest</c>（古老雕像）不是行李箱，也不计入。
+    /// </summary>
+    public static class ScoutLuggagePatch
+    {
+        /// <summary>对应 Luggage.OpenLuggageRPC(bool spawnItems)。</summary>
+        public static void Postfix(Luggage __instance, object[] __args)
+        {
+            try
+            {
+                if (__instance == null) return;
+                if (__instance is RespawnChest) return;
+                if (!PhotonNetwork.IsMasterClient) return;
+                if (!ModConfig.General.Enabled.Value) return;
+                if (!ModConfig.Scout.Enabled.Value) return;
+                if (HostClassManager.Instance == null) return;
+
+                bool spawnItems = false;
+                int actor = 0;
+                if (__args != null)
+                {
+                    for (int i = 0; i < __args.Length; i++)
+                    {
+                        if (__args[i] is bool flag) spawnItems = flag;
+                        else if (__args[i] is PhotonMessageInfo info && info.Sender != null)
+                            actor = info.Sender.ActorNumber;
+                    }
+                }
+
+                if (!spawnItems) return;
+                if (actor <= 0) actor = PhotonNetwork.LocalPlayer.ActorNumber;
+
+                HostClassManager.Instance.OnLuggageOpened(actor);
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogError($"[RollOfTheScout] 童军·开箱处理开箱事件时异常：{e.Message}");
             }
         }
     }

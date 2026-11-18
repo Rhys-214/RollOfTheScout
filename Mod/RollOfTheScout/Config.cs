@@ -135,6 +135,8 @@ namespace RollOfTheScout
         {
             public ConfigEntry<bool> Enabled { get; private set; }
             public ConfigEntry<bool> RandomAssign { get; private set; }
+            public ConfigEntry<bool> LogisticianCookBond { get; private set; }
+            public ConfigEntry<float> LogisticianCookBondBoost { get; private set; }
             public ConfigEntry<float> PollInterval { get; private set; }
             public ConfigEntry<string> ClassListKey { get; private set; }
             public ConfigEntry<string> ClassListMode { get; private set; }
@@ -157,6 +159,14 @@ namespace RollOfTheScout
                     "总开关。关闭后主机不再分配职业、不再施加任何职业效果。");
                 RandomAssign = BindL(config, "通用", "随机分配职业", true,
                     "是否由主机随机分配职业。true=按权重随机分配（无职业选择界面）；false=按职业顺序依次分配。");
+                LogisticianCookBond = BindL(config, "通用", "羁绊-后勤炊事员", true,
+                    "是否启用「后勤 ↔ 炊事员」隐藏羁绊。\n" +
+                    "启用后：只要本局已有至少 1 名后勤，后续所有玩家被分配到炊事员的权重提升；\n" +
+                    "已有至少 1 名炊事员时，后续所有玩家被分配到后勤的权重提升。\n" +
+                    "每个方向只加成一次（不随同职业人数继续叠加）；开局分配、中途加入、转职均生效。默认开启。");
+                LogisticianCookBondBoost = BindL(config, "通用", "羁绊-后勤炊事员-提升", 0.5f,
+                    "「后勤 ↔ 炊事员」羁绊的权重提升比例（0.5 = +50%，即权重 ×1.5）。默认 0.5。\n" +
+                    "仅在「随机分配职业」为 true 时生效；设为 0 等同于关闭羁绊。");
                 PollInterval = BindL(config, "通用", "状态轮询间隔", 0.5f,
                     "主机轮询玩家同步状态的间隔（秒），用于「不屈 / 高代谢 / 共情」的闭环检测。建议 0.25~1。");
                 ClassListKey = BindL(config, "通用", "职业显示-按键", "Tab",
@@ -516,6 +526,16 @@ namespace RollOfTheScout
             public ConfigEntry<int> PickupBlowgunWeight { get; private set; }
             public ConfigEntry<string> PickupBlacklist { get; private set; }
 
+            // ---- 【契约】/【藏刃】（v1.2.0 新增）----
+            public ConfigEntry<float> ContractIntervalSeconds { get; private set; }
+            public ConfigEntry<float> ContractRadius { get; private set; }
+            public ConfigEntry<float> ContractAssassinStamina { get; private set; }
+            public ConfigEntry<float> ContractTargetDebuffReduce { get; private set; }
+            public ConfigEntry<float> ContractDeathCurse { get; private set; }
+            public ConfigEntry<float> ContractClearStamina { get; private set; }
+            public ConfigEntry<float> BladeIntervalSeconds { get; private set; }
+            public ConfigEntry<float> BladeSprintClearDrowsy { get; private set; }
+
             public void Initialize(ConfigFile config)
             {
                 Enabled = BindL(config, "刺客", "启用职业", true, "是否启用刺客职业。默认 true。");
@@ -546,6 +566,29 @@ namespace RollOfTheScout
                     "童军的野心 Amulet_InfiniteStamina、童军的荣耀 ScoutsHonor、诡异菇 Mushroom Glow、" +
                     "仪式匕首 RitualDagger（避免新增职业自带的仪式匕首被再次替换）。\n" +
                     "名称中含空格的要保留原样（如 HealingDart Variant）。留空表示不设黑名单。");
+
+                // ---------------- 【契约】 ----------------
+                ContractIntervalSeconds = BindL(config, "刺客", "契约-羁绊间隔", 30f,
+                    "【契约】每隔多少秒结算一次「刺客在委托人半径内」的羁绊效果（秒）。默认 30。");
+                ContractRadius = BindL(config, "刺客", "契约-羁绊半径", 15f,
+                    "【契约】刺客距离委托人多少米以内时触发羁绊效果（米）。默认 15。");
+                ContractAssassinStamina = BindL(config, "刺客", "契约-刺客额外体力", 0.075f,
+                    "【契约】羁绊触发时刺客获得的额外体力（0.075 = 7.5 点）。默认 0.075。");
+                ContractTargetDebuffReduce = BindL(config, "刺客", "契约-委托人减负面", 0.05f,
+                    "【契约】羁绊触发时委托人各项负面状态的削减量（0.05 = 5 点）。默认 0.05。\n" +
+                    "作用项：损伤 / 中毒 / 孢子 / 寒冷 / 炎热 / 困倦 / 蛛网 / 捕蝇草（不含饥饿、诅咒、石化）。\n" +
+                    "荆棘与箭无法由主机下发，因此不在作用项内。");
+                ContractDeathCurse = BindL(config, "刺客", "契约-死亡诅咒", 0.10f,
+                    "【契约】委托人每次死亡时刺客增加的诅咒（0.10 = 10 点）。默认 0.10。同一关卡内可多次叠加。");
+                ContractClearStamina = BindL(config, "刺客", "契约-达成额外体力", 1.00f,
+                    "【契约】进入新关卡时若上一关委托人从未死亡，刺客获得的额外体力（1.00 = 100 点），" +
+                    "并同时清除诅咒 / 石化以外的所有负面状态。默认 1.00。");
+
+                // ---------------- 【藏刃】 ----------------
+                BladeIntervalSeconds = BindL(config, "刺客", "藏刃-检测间隔", 30f,
+                    "【藏刃】每隔多少秒检测一次「3 个物品栏是否全为武器」（仪式匕首 / 吹箭筒）（秒）。默认 30。");
+                BladeSprintClearDrowsy = BindL(config, "刺客", "藏刃-加速后清除困倦", 0.25f,
+                    "【藏刃】加速效果结束时会清除的困倦值（0.25 = 25 点，与先驱【高代谢】同款）。默认 0.25。");
             }
         }
 
@@ -626,6 +669,8 @@ namespace RollOfTheScout
             public ConfigEntry<float> AuraHumanPoison { get; private set; }
             public ConfigEntry<float> AuraSkeletonStamina { get; private set; }
             public ConfigEntry<float> AuraSkeletonInvincibleIntervalSeconds { get; private set; }
+            public ConfigEntry<int> AuraCampfireSafeLevels { get; private set; }
+            public ConfigEntry<float> AuraCampfireSafeRadius { get; private set; }
 
             public void Initialize(ConfigFile config)
             {
@@ -672,6 +717,11 @@ namespace RollOfTheScout
                     "亡灵：每隔多少秒，为光环半径内的骷髅玩家（不含死灵法师自身）施加一次无敌效果（奶白金）。\n" +
                     "默认 10。设为 0 或负数关闭。与「亡灵-光环间隔」各自独立计时，\n" +
                     "受「亡灵-光环半径」限制；人类玩家不受该项影响。");
+                AuraCampfireSafeLevels = BindL(config, "死灵法师", "亡灵-光环篝火豁免关卡数", 4,
+                    "【亡灵·光环】前多少关内、自身处于当前关卡篝火附近时，「人类玩家中毒」不生效。默认 4。\n" +
+                    "只影响光环给人类玩家加中毒的部分；骷髅玩家的额外体力 / 无敌不受影响。设为 0 关闭该豁免。");
+                AuraCampfireSafeRadius = BindL(config, "死灵法师", "亡灵-光环篝火豁免半径", 50f,
+                    "【亡灵·光环】篝火豁免的判定半径（米）。默认 50。设为 0 关闭该豁免。");
             }
         }
 
@@ -705,8 +755,8 @@ namespace RollOfTheScout
                     "享受：每隔多少秒检测一次自身状态（秒）。默认 60。\n" +
                     "若检测时**自身没有任何**下列特定负面状态，则扣除【享受-无状态扣除】的额外体力。\n" +
                     "特定负面状态：损伤、中毒、孢子、荆棘、烧伤、冻伤、蛛网、箭、捕蝇草。设为 0 关闭该效果。");
-                CleanDeduct = BindL(config, "M", "享受-无状态扣除", 0.10f,
-                    "享受：上面那次检测「无任何特定负面状态」时扣除的额外体力（0.10 = 10 点）。默认 10 点。\n" +
+                CleanDeduct = BindL(config, "M", "享受-无状态扣除", 0.20f,
+                    "享受：上面那次检测「无任何特定负面状态」时扣除的额外体力（0.20 = 20 点）。默认 20 点。\n" +
                     "额外体力下限为 0，不会扣成负数。设为 0 关闭该效果。");
 
                 ToleranceEnabled = BindL(config, "M", "耐受-启用", true,
@@ -813,6 +863,10 @@ namespace RollOfTheScout
             public ConfigEntry<float> AllyHungerReduce { get; private set; }
             public ConfigEntry<float> AllyExtraStamina { get; private set; }
 
+            // ---- 开箱 ----
+            public ConfigEntry<float> OpenBoxHunger { get; private set; }
+            public ConfigEntry<float> OpenBoxInjury { get; private set; }
+
             public void Initialize(ConfigFile config)
             {
                 Enabled = BindL(config, "童军", "启用职业", true,
@@ -880,6 +934,13 @@ namespace RollOfTheScout
                     "【集体·童军/领袖】每次减少的饥饿（0.025 = 2.5 点）。设为 0 关闭该项。");
                 AllyExtraStamina = BindL(config, "童军", "集体-童军额外体力", 0.05f,
                     "【集体·童军/领袖】每次结算饥饿时同时获得的额外体力（0.05 = 5 点）。默认 0.05。设为 0 关闭。");
+
+                // ---------------- 【开箱】 ----------------
+                OpenBoxHunger = BindL(config, "童军", "开箱-饥饿", 0.05f,
+                    "【开箱】每次打开行李箱（Luggage）时减少的饥饿（0.05 = 5 点）。默认 0.05。\n" +
+                    "只统计玩家主动开箱（含陷阱行李箱）；复活雕像等非行李箱物体不触发。设为 0 关闭该项。");
+                OpenBoxInjury = BindL(config, "童军", "开箱-损伤", 0.05f,
+                    "【开箱】每次打开行李箱（Luggage）时减少的损伤（0.05 = 5 点）。默认 0.05。设为 0 关闭该项。");
             }
         }
 
@@ -1021,6 +1082,8 @@ namespace RollOfTheScout
             public ConfigEntry<float> ProductionStamina { get; private set; }
             public ConfigEntry<bool> MemeEnabled { get; private set; }
             public ConfigEntry<string> MemeItem { get; private set; }
+            public ConfigEntry<int> MemeCampfireSafeLevels { get; private set; }
+            public ConfigEntry<float> MemeCampfireSafeRadius { get; private set; }
             public ConfigEntry<float> AllSameRadius { get; private set; }
             public ConfigEntry<float> AllSameIntervalSeconds { get; private set; }
             public ConfigEntry<float> AllSameInjuryReduce { get; private set; }
@@ -1093,6 +1156,11 @@ namespace RollOfTheScout
                     "默认 Egg（煎蛋，由好大蛋 NestEgg 砸开后产出）。\n" +
                     "注意：好大蛋 NestEgg 本身是可砸开的蛋，不经过食用通道，" +
                     "因此触发物只能是它砸出的煎蛋 Egg。");
+                MemeCampfireSafeLevels = BindL(config, "待皓", "模因污染-篝火豁免关卡数", 4,
+                    "【模因污染】前多少关内，食用触发物品的玩家处于当前关卡篝火附近时，本次不会转职成待皓。默认 4。\n" +
+                    "仅限制「模因污染转职」；食用本身与其它职业效果不受影响。设为 0 关闭该豁免。");
+                MemeCampfireSafeRadius = BindL(config, "待皓", "模因污染-篝火豁免半径", 30f,
+                    "【模因污染】篝火豁免的判定半径（米）。默认 30。设为 0 关闭该豁免。");
 
                 AllSameRadius = BindL(config, "待皓", "我们全都是-半径", 50f,
                     "我们全都是：统计半径（米）。默认 50。");
@@ -1277,8 +1345,8 @@ namespace RollOfTheScout
                     "法师最少分配给几名玩家。人数不足时会优先补齐该职业。");
                 Weight = BindL(config, "法师", "抽取权重", 10, "随机分配时法师被抽中的权重。");
 
-                ScrollIntervalSeconds = BindL(config, "法师", "卷轴-发放间隔", 180f,
-                    "魔法卷轴：每隔多少秒为每名法师发放 1 个卷轴（秒）。默认 180（3 分钟）。\n" +
+                ScrollIntervalSeconds = BindL(config, "法师", "卷轴-发放间隔", 150f,
+                    "魔法卷轴：每隔多少秒为每名法师发放 1 个卷轴（秒）。默认 150（2.5 分钟）。\n" +
                     "发放优先放入 3 个物品栏空位；三栏全满时在该法师脚下生成（落地后可拾取）。\n" +
                     "设为 0 或负数关闭发放。");
                 ScrollItem = BindL(config, "法师", "卷轴-物品", "GuidebookPageScroll Variant",
@@ -1288,8 +1356,8 @@ namespace RollOfTheScout
                     "魔法卷轴：人类形态下，打开卷轴后延迟多少秒才触发随机效果（秒）。默认 3。");
                 HumanPetrify = BindL(config, "法师", "卷轴-人类石化", 0.05f,
                     "魔法卷轴：人类形态每次打开卷轴时，为法师自身增加的石化值（0.05 = 5 点）。设为 0 关闭。");
-                SkeletonCurse = BindL(config, "法师", "卷轴-骷髅诅咒", 0.05f,
-                    "黑魔法：骷髅形态每次打开卷轴时，为法师自身增加的诅咒（0.05 = 5 点）。设为 0 关闭。");
+                SkeletonCurse = BindL(config, "法师", "卷轴-骷髅诅咒", 0.025f,
+                    "黑魔法：骷髅形态每次打开卷轴时，为法师自身增加的诅咒（0.025 = 2.5 点）。设为 0 关闭。");
                 ChainChance = BindL(config, "法师", "卷轴-连锁概率", 0.30f,
                     "黑魔法：触发 1 个效果后，再次触发下一个效果的概率（0~1）。默认 0.30（30%）。\n" +
                     "每次连锁触发后都重新按此概率判定是否继续；设为 0 则一次只触发 1 个效果。");
@@ -1348,8 +1416,8 @@ namespace RollOfTheScout
                     "【献祭】对半径内随机 1 名玩家「使用」的物品预制体名。\n" +
                     "默认 Cursed Skull（诅咒头骨）。实现：主机生成该物品并通过原版喂食通道交给目标玩家使用。\n" +
                     "留空则本效果只给自己上增益、不对目标生效。");
-                SacrificeSelfCurse = BindL(config, "法师", "献祭-自身诅咒", 0.05f,
-                    "【献祭】为法师自身增加的诅咒（0.05 = 5 点）。设为 0 关闭。");
+                SacrificeSelfCurse = BindL(config, "法师", "献祭-自身诅咒", 0.075f,
+                    "【献祭】为法师自身增加的诅咒（0.075 = 7.5 点）。设为 0 关闭。");
                 SwapMinDistance = BindL(config, "法师", "易位-最小距离", 50f,
                     "【易位】互换位置的目标玩家与法师的最小距离（米）。默认 50。\n" +
                     "若没有符合条件的玩家，则改为获得 1 个曲迁菇。");
@@ -1370,8 +1438,8 @@ namespace RollOfTheScout
                 RevenantChaseTime = BindL(config, "法师", "还魂-追击时间", 15f,
                     "【还魂】童军领队强制追击法师的时长（秒）。默认 15，超时后领队停止追击并自行离去（同原版喇叭机制）。");
                 BacklashRadius = BindL(config, "法师", "反噬-半径", 15f, "【反噬】作用半径（米），含自己。默认 15。");
-                BacklashCurse = BindL(config, "法师", "反噬-诅咒", 0.10f,
-                    "【反噬】为半径内每名玩家增加的诅咒（0.10 = 10 点）。设为 0 关闭。");
+                BacklashCurse = BindL(config, "法师", "反噬-诅咒", 0.05f,
+                    "【反噬】为半径内每名玩家增加的诅咒（0.05 = 5 点）。设为 0 关闭。");
                 BacklashPetrify = BindL(config, "法师", "反噬-石化", 0.10f,
                     "【反噬】为半径内每名玩家增加的石化（0.10 = 10 点）。设为 0 关闭。");
 
@@ -1550,8 +1618,8 @@ namespace RollOfTheScout
                 // ---------------- 烹饪 / 煤气中毒 ----------------
                 CookHungerReduce = BindL(config, "特级厨师", "烹饪-减饥饿", 0.025f,
                     "【烹饪】本局每烤制一次物品，自身减少的饥饿（0.025 = 2.5 点）。默认 0.025。设为 0 关闭。");
-                GasPoisonEveryCooks = BindL(config, "特级厨师", "煤气中毒-每N次", 3,
-                    "【煤气中毒】本局每烤制多少次物品，触发一次中毒。默认 3。设为 0 关闭。");
+                GasPoisonEveryCooks = BindL(config, "特级厨师", "煤气中毒-每N次", 5,
+                    "【煤气中毒】本局每烤制多少次物品，触发一次中毒。默认 5。设为 0 关闭。");
                 GasPoisonAmount = BindL(config, "特级厨师", "煤气中毒-中毒量", 0.10f,
                     "【煤气中毒】每次触发增加的中毒（0.10 = 10 点）。默认 0.10。");
 
@@ -1716,6 +1784,12 @@ namespace RollOfTheScout
             public ConfigEntry<float> KickAngle { get; private set; }
             public ConfigEntry<float> KickRagdollSeconds { get; private set; }
 
+            // ---- 和平！----
+            public ConfigEntry<float> DownedHealAmount { get; private set; }
+            public ConfigEntry<int> StreakCount { get; private set; }
+            public ConfigEntry<float> StreakWindow { get; private set; }
+            public ConfigEntry<float> StreakSprintDelay { get; private set; }
+
             public void Initialize(ConfigFile config)
             {
                 // ---------------- 基础 ----------------
@@ -1750,6 +1824,18 @@ namespace RollOfTheScout
                 KickRagdollSeconds = BindL(config, "和平主义者", "和平？-击倒时长", 1f,
                     "【和平？】被踢中者进入倒地（布娃娃）状态的时长（秒），与原版踢击的踢倒时长一致。\n" +
                     "默认 1。设为 0 则只结算体力与音效、不让对方倒地。");
+
+                // ---------------- 和平！----------------
+                DownedHealAmount = BindL(config, "和平主义者", "和平-昏迷治疗量", 0.025f,
+                    "【和平！】踢中「昏迷倒地」的玩家时，其各项负面状态的削减量（0.025 = 2.5 点）。默认 0.025。\n" +
+                    "作用项：损伤 / 中毒 / 孢子 / 寒冷 / 炎热 / 困倦 / 蛛网 / 捕蝇草（不含饥饿、诅咒、石化）。\n" +
+                    "荆棘与箭无法由主机下发，因此不在作用项内。此时不会再使对方倒地。");
+                StreakCount = BindL(config, "和平主义者", "和平-连击次数", 3,
+                    "【和平！】连续踢中同一名非昏迷玩家多少次后触发加速。默认 3。");
+                StreakWindow = BindL(config, "和平主义者", "和平-连击窗口", 10f,
+                    "【和平！】两次踢中之间允许的最大间隔（秒），超过或中途踢中其他玩家都会重新计数。默认 10。");
+                StreakSprintDelay = BindL(config, "和平主义者", "和平-加速延迟", 3f,
+                    "【和平！】连击达成后，延迟多少秒再给被踢者一次加速。默认 3。");
             }
         }
 
@@ -1772,6 +1858,11 @@ namespace RollOfTheScout
             public ConfigEntry<float> SprintDrowsyClearAmount { get; private set; }
             public ConfigEntry<float> ExtraStaminaIntervalSeconds { get; private set; }
             public ConfigEntry<float> ExtraStamina { get; private set; }
+
+            // ---- 清仓止损 ----
+            public ConfigEntry<float> CleanseInjuryThreshold { get; private set; }
+            public ConfigEntry<float> CleanseCooldown { get; private set; }
+            public ConfigEntry<bool> CleansePreferFood { get; private set; }
 
             public void Initialize(ConfigFile config)
             {
@@ -1808,6 +1899,16 @@ namespace RollOfTheScout
                     "与「我全都要-加速间隔」各自独立计时。设为 0 或负数关闭。");
                 ExtraStamina = BindL(config, "仓鼠", "我全都要-额外体力", 0.05f,
                     "【我全都要】负重达标时每次获得的额外体力（0.05 = 5 点）。默认 0.05。设为 0 关闭。");
+
+                // ---------------- 清仓止损 ----------------
+                CleanseInjuryThreshold = BindL(config, "仓鼠", "清仓-损伤阈值", 0.20f,
+                    "【清仓止损】单次受到的损伤达到多少时触发（0.20 = 20 点）。默认 0.20。\n" +
+                    "判定以状态轮询为采样点（默认 0.5 秒），两次轮询之间合并的多段伤害会按一次判定。");
+                CleanseCooldown = BindL(config, "仓鼠", "清仓-冷却", 300f,
+                    "【清仓止损】两次触发之间的最短间隔（秒）。默认 300。设为 0 表示无冷却（不建议）。");
+                CleansePreferFood = BindL(config, "仓鼠", "清仓-优先食物", true,
+                    "【清仓止损】消耗背包物品时是否优先消耗食物类（浆果 / 蘑菇 / 包装食物 / 熟食 / 芦荟）。\n" +
+                    "true = 优先食物，背包内没有食物时消耗第一个非空槽；false = 直接消耗第一个非空槽。默认 true。");
             }
         }
 
@@ -1827,7 +1928,7 @@ namespace RollOfTheScout
 
             // ---- 温暖臂膀 ----
             public ConfigEntry<float> WarmIntervalSeconds { get; private set; }
-            public ConfigEntry<float> WarmHealInjury { get; private set; }
+            public ConfigEntry<float> WarmHealDebuff { get; private set; }
 
             // ---- 火线救援 ----
             public ConfigEntry<string> RescueInvincibleItem { get; private set; }
@@ -1835,10 +1936,17 @@ namespace RollOfTheScout
             public ConfigEntry<float> RescueDelaySeconds { get; private set; }
             public ConfigEntry<float> RescueExtraStamina { get; private set; }
             public ConfigEntry<float> RescueCooldownSeconds { get; private set; }
+            public ConfigEntry<int> RescuePetrifyReduce { get; private set; }
 
             // ---- 尽职尽责 ----
             public ConfigEntry<float> DutyPetrify { get; private set; }
             public ConfigEntry<float> DutyCooldownSeconds { get; private set; }
+            public ConfigEntry<float> DutyDrowsyInstead { get; private set; }
+            public ConfigEntry<float> DutyDrowsyPetrifyThreshold { get; private set; }
+
+            // ---- 精壮体魄 ----
+            public ConfigEntry<float> SturdyIntervalSeconds { get; private set; }
+            public ConfigEntry<float> SturdyDebuffReduce { get; private set; }
 
             public void Initialize(ConfigFile config)
             {
@@ -1855,9 +1963,10 @@ namespace RollOfTheScout
                 // ---------------- 温暖臂膀 ----------------
                 WarmIntervalSeconds = BindL(config, "救火队员", "温暖臂膀-间隔", 20f,
                     "【温暖臂膀】背起玩家时，每隔多少秒结算一次治疗（秒）。默认 20。设为 0 或负数关闭。");
-                WarmHealInjury = BindL(config, "救火队员", "温暖臂膀-减损伤", 0.025f,
-                    "【温暖臂膀】每次结算为「救火队员自身」与「他正背着的玩家」各削减的损伤（0.025 = 2.5 点）。默认 0.025。\n" +
-                    "只有救火队员正在背人时才结算：被背着的昏迷队友正是背人的目的，因此同样获得治疗。");
+                WarmHealDebuff = BindL(config, "救火队员", "温暖臂膀-减负面", 0.025f,
+                    "【温暖臂膀】背起玩家时，每隔「温暖臂膀-间隔」秒为**自身背着的玩家**削减的各项负面（0.025 = 2.5 点）。默认 0.025。\n" +
+                    "作用项：损伤 / 中毒 / 孢子 / 寒冷 / 炎热 / 困倦 / 蛛网 / 捕蝇草（不含饥饿、诅咒、石化）。\n" +
+                    "荆棘与箭无法由主机下发，因此不在作用项内。只作用于被背者，不再治疗自身。");
 
                 // ---------------- 火线救援 ----------------
                 RescueInvincibleItem = BindL(config, "救火队员", "火线救援-无敌物品", "FortifiedMilk",
@@ -1869,18 +1978,32 @@ namespace RollOfTheScout
                 RescueDelaySeconds = BindL(config, "救火队员", "火线救援-延迟", 3f,
                     "【火线救援】有玩家进入昏迷后，救火队员延迟多少秒再前往救援（秒）。默认 3。\n" +
                     "到点时若该昏迷玩家仍在昏迷、且救火队员仍存活，则为其施加一次无敌效果并传送到该昏迷玩家处，等待背起。");
-                RescueExtraStamina = BindL(config, "救火队员", "火线救援-额外体力", 0.50f,
-                    "【火线救援】救火队员背起「等待救援的那名昏迷玩家」时，一次性获得的额外体力（0.50 = 50 点）。默认 0.50。设为 0 关闭。");
+                RescueExtraStamina = BindL(config, "救火队员", "火线救援-额外体力", 0.70f,
+                    "【火线救援】救火队员背起「等待救援的那名昏迷玩家」时，一次性获得的额外体力（0.70 = 70 点）。默认 0.70。设为 0 关闭。\n" +
+                    "注意：原版额外体力有硬上限（上限 = 1 − 石化×0.01），超出部分会被直接丢弃。");
                 RescueCooldownSeconds = BindL(config, "救火队员", "火线救援-冷却", 10f,
                     "【火线救援】每名救火队员两次「触发」之间的最短间隔（秒）。默认 10。\n" +
                     "有玩家进入昏迷时为救火队员登记一次救援任务即视为一次触发；冷却内不再登记新的救援任务。\n" +
                     "另：救火队员自身正背着玩家时无法触发本效果。设为 0 或负数关闭冷却。");
+                RescuePetrifyReduce = BindL(config, "救火队员", "火线救援-减石化", 5,
+                    "【火线救援】背起等待救援的昏迷玩家时，救火队员自身立即降低的石化（整数百分比，默认 5 = 5 点）。设为 0 关闭。");
 
                 // ---------------- 尽职尽责 ----------------
-                DutyPetrify = BindL(config, "救火队员", "尽职尽责-石化", 0.15f, "【尽职尽责】每有「人类玩家」死亡（真正死亡，昏迷不算；骷髅玩家不算）时，所有救火队员各自增加的石化值（0.15 = 15 点）。默认 0.15。设为 0 关闭。");
-                DutyCooldownSeconds = BindL(config, "救火队员", "尽职尽责-冷却", 60f,
-                    "【尽职尽责】每名救火队员两次石化之间的最短间隔（秒）。默认 60。\n" +
+                DutyPetrify = BindL(config, "救火队员", "尽职尽责-石化", 0.10f, "【尽职尽责】每有「人类玩家」死亡（真正死亡，昏迷不算；骷髅玩家不算）时，所有救火队员各自增加的石化值（0.10 = 10 点）。默认 0.10。设为 0 关闭。\n本局内每名玩家的「首次死亡」不触发此效果（按人头各自豁免）。");
+                DutyCooldownSeconds = BindL(config, "救火队员", "尽职尽责-冷却", 30f,
+                    "【尽职尽责】每名救火队员两次石化之间的最短间隔（秒）。默认 30。\n" +
                     "仍由每一次人类玩家死亡触发，但每名救火队员在一次冷却内最多结算一次。设为 0 或负数关闭冷却。");
+                DutyDrowsyInstead = BindL(config, "救火队员", "尽职尽责-高石化改困倦", 0.20f,
+                    "【尽职尽责】当自身石化 ≥「高石化阈值」时，本次惩罚不再增加石化，改为增加困倦（0.20 = 20 点）。默认 0.20。");
+                DutyDrowsyPetrifyThreshold = BindL(config, "救火队员", "尽职尽责-高石化阈值", 0.50f,
+                    "【尽职尽责】触发「改为困倦」所需的自身石化下限（0.50 = 50 点）。默认 0.50。");
+
+                // ---------------- 精壮体魄 ----------------
+                SturdyIntervalSeconds = BindL(config, "救火队员", "精壮体魄-间隔", 8f,
+                    "【精壮体魄】每隔多少秒为自身削减一次各项负面（秒）。默认 8。设为 0 或负数关闭。");
+                SturdyDebuffReduce = BindL(config, "救火队员", "精壮体魄-减负面", 0.025f,
+                    "【精壮体魄】每次为自身削减的各项负面（0.025 = 2.5 点）。默认 0.025。\n" +
+                    "作用项：损伤 / 中毒 / 孢子 / 寒冷 / 炎热 / 困倦 / 蛛网 / 捕蝇草（不含饥饿、诅咒、石化）；荆棘与箭无法由主机下发。");
             }
         }
 
@@ -1905,6 +2028,21 @@ namespace RollOfTheScout
             public ConfigEntry<float> SunscreenStatusStamina { get; private set; }
             public ConfigEntry<float> SunscreenStatusCooldown { get; private set; }
             public ConfigEntry<float> ChemicalPetrify { get; private set; }
+
+            // ---- 精致（层数 / 温暖）/ 医美 / 完美妆容（v1.2.0）----
+            public ConfigEntry<int> RefinedStackCap { get; private set; }
+            public ConfigEntry<int> RefinedInfiniteEveryBottles { get; private set; }
+            public ConfigEntry<string> RefinedWarmItem { get; private set; }
+            public ConfigEntry<float> BeautyRootStamina { get; private set; }
+            public ConfigEntry<int> BeautyRootPetrify { get; private set; }
+            public ConfigEntry<float> BeautyAloeSprintDrowsy { get; private set; }
+            public ConfigEntry<string> BeautyCoconutItem { get; private set; }
+            public ConfigEntry<float> BeautyCoconutStamina { get; private set; }
+            public ConfigEntry<float> BeautyCureAllStamina { get; private set; }
+            public ConfigEntry<int> BeautyCureAllPetrify { get; private set; }
+            public ConfigEntry<float> BeautyDelaySeconds { get; private set; }
+            public ConfigEntry<float> MakeupIntervalSeconds { get; private set; }
+            public ConfigEntry<int> MakeupStackThreshold { get; private set; }
 
             public void Initialize(ConfigFile config)
             {
@@ -1937,6 +2075,36 @@ namespace RollOfTheScout
                     "同一玩家在冷却时间内只结算一次。设为 0 或负数关闭冷却（不限频）。");
                 ChemicalPetrify = BindL(config, "自恋狂", "化学中毒-石化", 0.10f,
                     "【化学中毒】每用完 1 瓶防晒喷雾增加的石化值（0.10 = 10 点）。默认 0.10。设为 0 关闭。");
+
+                // ---------------- 精致（层数 / 温暖）/ 医美 / 完美妆容（v1.2.0 新增） ----------------
+                RefinedStackCap = BindL(config, "自恋狂", "精致-层数上限", 6,
+                    "【精致】每用完 1 瓶防晒喷雾使层数 +1，层数上限（默认 6）。整局累计，换关不重置；死亡清零。");
+                RefinedInfiniteEveryBottles = BindL(config, "自恋狂", "精致-无限体力瓶数", 3,
+                    "【精致】每用完多少瓶防晒喷雾获得一次无限体力。默认 3。\n每关独立计数、每关最多触发一次。");
+                RefinedWarmItem = BindL(config, "自恋狂", "精致-温暖物品", "Heat Pack",
+                    "【精致】每次获得防晒状态时（与「精致-状态额外体力」同一冷却判定）额外喂给玩家一次的物品，\n用来获得原版的「温暖」效果。默认 Heat Pack = 暖宝宝。留空关闭。");
+
+                BeautyRootStamina = BindL(config, "自恋狂", "医美-根茎额外体力", 0.05f,
+                    "【医美】每次食用药用根茎 MedicinalRoot 获得的额外体力（0.05 = 5 点）。默认 0.05。");
+                BeautyRootPetrify = BindL(config, "自恋狂", "医美-根茎减石化", 5,
+                    "【医美】每次食用药用根茎时降低的石化（整数百分比，默认 5）。");
+                BeautyAloeSprintDrowsy = BindL(config, "自恋狂", "医美-芦荟加速清困倦", 0.25f,
+                    "【医美】使用芦荟获得的加速结束时会清除的困倦值（0.25 = 25 点）。默认 0.25。");
+                BeautyCoconutItem = BindL(config, "自恋狂", "医美-椰子物品", "Item_Coconut_half",
+                    "【医美】「半个椰子」的预制体名。默认 Item_Coconut_half（椰子蓄力砸开后得到的半个椰子）。\n若与实际不符请改成正确名字。");
+                BeautyCoconutStamina = BindL(config, "自恋狂", "医美-椰子额外体力", 0.075f,
+                    "【医美】每次食用半个椰子获得的额外体力（0.075 = 7.5 点）。默认 0.075。");
+                BeautyCureAllStamina = BindL(config, "自恋狂", "医美-万灵药额外体力", 0.50f,
+                    "【医美】每次食用万灵药获得的额外体力（0.50 = 50 点）。默认 0.50。");
+                BeautyCureAllPetrify = BindL(config, "自恋狂", "医美-万灵药减石化", 5,
+                    "【医美】每次食用万灵药降低的石化（整数百分比，默认 5）。");
+                BeautyDelaySeconds = BindL(config, "自恋狂", "医美-发放延迟", 0.5f,
+                    "【医美】检测到食用后延迟多少秒再发放额外体力（秒），用于避开原版「食用熟食的额外体力」同帧结算。默认 0.5。");
+
+                MakeupIntervalSeconds = BindL(config, "自恋狂", "完美妆容-检测间隔", 60f,
+                    "【完美妆容】每隔多少秒检测一次【精致】层数是否达标（秒）。默认 60。");
+                MakeupStackThreshold = BindL(config, "自恋狂", "完美妆容-层数要求", 6,
+                    "【完美妆容】触发所需的【精致】层数（默认 6）。达标时获得一次加速 + 一次无敌。");
             }
         }
 
@@ -1959,6 +2127,19 @@ namespace RollOfTheScout
             public ConfigEntry<float> NearbyRadius { get; private set; }
             public ConfigEntry<float> NearbyDrowsyInterval { get; private set; }
             public ConfigEntry<float> NearbyDrowsy { get; private set; }
+
+            // ---- 层数 / 篝火豁免 / 独狼归队（v1.2.0）----
+            public ConfigEntry<int> StackCap { get; private set; }
+            public ConfigEntry<int> CampfireSafeLevels { get; private set; }
+            public ConfigEntry<float> CampfireSafeRadius { get; private set; }
+            public ConfigEntry<float> ReturnRadius { get; private set; }
+            public ConfigEntry<float> ReturnStaminaPerStack { get; private set; }
+            public ConfigEntry<float> ReturnDrowsyReduce { get; private set; }
+            public ConfigEntry<int> ReturnSprintStacks { get; private set; }
+            public ConfigEntry<float> ReturnCooldownSeconds { get; private set; }
+            public ConfigEntry<float> StackHealIntervalSeconds { get; private set; }
+            public ConfigEntry<float> StackHealAmount { get; private set; }
+            public ConfigEntry<int> StackHealStacks { get; private set; }
 
             public void Initialize(ConfigFile config)
             {
@@ -1985,12 +2166,39 @@ namespace RollOfTheScout
                     "【独行长路】身边有玩家时，每隔多少秒施加一次困倦（秒）。默认 3。设为 0 关闭。");
                 NearbyDrowsy = BindL(config, "独狼", "同伴-困倦", 0.025f,
                     "【独行长路】身边有玩家时每次施加的困倦量（0.025 = 2.5 点）。默认 0.025。设为 0 关闭。");
+
+                // ---------------- 层数 / 篝火豁免 / 独狼归队 ----------------
+                StackCap = BindL(config, "独狼", "独行-层数上限", 20,
+                    "【独行长路】每 30 秒独行 +1 层，层数上限（默认 20；配合「归队-每层额外体力」0.05，20 层正好 100 点）。");
+                CampfireSafeLevels = BindL(config, "独狼", "独行-篝火豁免关卡数", 4,
+                    "【独行长路】前几关内、且距当前关卡篝火「独行-篝火豁免半径」以内时，整条【独行长路】不生效（既不给额外体力/层数，也不加困倦）。默认 4。");
+                CampfireSafeRadius = BindL(config, "独狼", "独行-篝火豁免半径", 30f,
+                    "【独行长路】篝火豁免半径（米）。默认 30。设为 0 关闭豁免。");
+
+                ReturnRadius = BindL(config, "独狼", "归队-作用半径", 20f,
+                    "【独狼归队】消耗层数时，获得增益的其他玩家里程（米，不含自己）。默认 20。");
+                ReturnStaminaPerStack = BindL(config, "独狼", "归队-每层额外体力", 0.05f,
+                    "【独狼归队】每 1 层为每名受影响玩家提供的额外体力（0.05 = 5 点）。默认 0.05。");
+                ReturnDrowsyReduce = BindL(config, "独狼", "归队-减困倦", 0.30f,
+                    "【独狼归队】为每名受影响玩家削减的困倦（0.30 = 30 点）。默认 0.30。");
+                ReturnSprintStacks = BindL(config, "独狼", "归队-加速层数", 6,
+                    "【独狼归队】消耗层数达到该值时，额外给受影响玩家一次加速。默认 6。");
+                ReturnCooldownSeconds = BindL(config, "独狼", "归队-冷却", 90f,
+                    "【独狼归队】两次「给增益」之间的最短间隔（秒）。默认 90。\n"
+                    + "冷却期间层数仍会被正常消耗清零，但不会给周围玩家增益。");
+                StackHealIntervalSeconds = BindL(config, "独狼", "层数-减伤间隔", 60f,
+                    "【独狼】每隔多少秒检测一次「层数是否达标」（秒）。默认 60。");
+                StackHealAmount = BindL(config, "独狼", "层数-减伤量", 0.025f,
+                    "【独狼】层数达标时自身削减的损伤（0.025 = 2.5 点）。默认 0.025。");
+                StackHealStacks = BindL(config, "独狼", "层数-减伤层数", 6,
+                    "【独狼】触发减伤所需的层数下限。默认 6。");
             }
         }
 
         /// <summary>
         /// 炮手（Gunner）：【开炮】每次进入新关卡 +1 童子军大炮、每 3 分钟 +1 童子军大炮；
-        /// 【炸膛】每次受到损伤（损伤状态增加）时 +1 炸药（优先物品栏，全满则塞主手并握住）。
+        /// 【炸膛】每次受到损伤（损伤状态增加）时 +1 炸药（优先物品栏，全满则塞主手并握住）；
+        /// 【火力】被大炮发射的玩家若在炮手半径内，立即获得一次加速并绑上气球。
         /// </summary>
         public class GunnerConfig
         {
@@ -2007,6 +2215,12 @@ namespace RollOfTheScout
 
             // ---- 炸膛 ----
             public ConfigEntry<int> ExplosiveCount { get; private set; }
+
+            // ---- 火力 ----
+            public ConfigEntry<float> FireRadius { get; private set; }
+            public ConfigEntry<int> FireBalloonCount { get; private set; }
+            public ConfigEntry<float> FireBalloonLifetimeSeconds { get; private set; }
+            public ConfigEntry<float> FireSprintClearDrowsy { get; private set; }
 
             public void Initialize(ConfigFile config)
             {
@@ -2031,6 +2245,19 @@ namespace RollOfTheScout
                 ExplosiveCount = BindL(config, "炮手", "炸膛-炸药", 1,
                     "【炸膛】每次受到损伤（损伤状态较上一轮增加）时获得的炸药 Dynamite 数量（默认 1）。\n" +
                     "优先放入空物品栏；3 个物品栏全满时放入主手并强制握住。设为 0 关闭。");
+
+                // ---------------- 火力 ----------------
+                FireRadius = BindL(config, "炮手", "火力-半径", 15f,
+                    "【火力】被童子军大炮发射的玩家，距离任意一名炮手不超过该值（米）时获得加速与气球。默认 15。\n" +
+                    "判定基准是「被发射者 ↔ 炮手」的距离，而不是「炮 ↔ 炮手」；设为 0 关闭【火力】。");
+                FireBalloonCount = BindL(config, "炮手", "火力-气球数", 2,
+                    "【火力】触发时给被发射者绑上的气球数量（默认 2）。设为 0 则只给加速、不绑气球。");
+                FireBalloonLifetimeSeconds = BindL(config, "炮手", "火力-气球清除延迟", 10f,
+                    "【火力】绑上的气球多少秒后由主机强制清除（秒）。默认 10。\n" +
+                    "原版气球自身也是 10 秒自爆（TiedBalloon.popTime）；本项设为更短可提前清除，设为更长会同步延长该自爆时间。\n" +
+                    "设为 0 表示不主动清除、完全交给原版自爆。");
+                FireSprintClearDrowsy = BindL(config, "炮手", "火力-加速清除困倦", 0.25f,
+                    "【火力】加速效果结束后清除的困倦量（0.25 = 25 点）。默认 0.25。设为 0 则不清除。");
             }
         }
 
@@ -2399,6 +2626,8 @@ namespace RollOfTheScout
             public ConfigEntry<float> BlockchainAllySpore { get; private set; }
             public ConfigEntry<float> BlockchainRadius { get; private set; }
             public ConfigEntry<float> BlockchainFeedSpore { get; private set; }
+            public ConfigEntry<int> BlockchainCampfireSafeLevels { get; private set; }
+            public ConfigEntry<float> BlockchainCampfireSafeRadius { get; private set; }
             public ConfigEntry<bool> BlockchainConvertEnabled { get; private set; }
             public ConfigEntry<float> BlockchainConvertThreshold { get; private set; }
             public ConfigEntry<bool> BlockchainRewardWorm { get; private set; }
@@ -2490,6 +2719,12 @@ namespace RollOfTheScout
                     "【区块链】作用半径（米）：半径内的其他玩家获得孢子，半径内孢子过量的玩家会被强制转职成区。默认 10。");
                 BlockchainFeedSpore = BindL(config, "区", "区块链-喂食孢子", 0.15f,
                     "【区块链】区每喂其他玩家食用 1 只早起虫儿（无论是否烤熟），额外使被喂玩家增加的孢子（0.15 = 15 点）。默认 0.15。");
+                BlockchainCampfireSafeLevels = BindL(config, "区", "区块链-篝火豁免关卡数", 4,
+                    "【区块链】前多少关内，处于当前关卡篝火附近的区不会通过光环给其他玩家加孢子。默认 4。\n" +
+                    "只影响「区块链-同伴孢子」的施加；自身清孢、传染判定（由既有孢子触发）不受影响。\n" +
+                    "多名区时按「是否至少有一名不在豁免区的区在半径内」判定，不叠加。设为 0 关闭该豁免。");
+                BlockchainCampfireSafeRadius = BindL(config, "区", "区块链-篝火豁免半径", 50f,
+                    "【区块链】篝火豁免的判定半径（米）。默认 50。设为 0 关闭该豁免。");
                 BlockchainConvertEnabled = BindL(config, "区", "区块链-传染启用", true,
                     "【区块链】孢子值达到阈值且位于半径内的玩家是否会被**强制转职成区**。默认 true。");
                 BlockchainConvertThreshold = BindL(config, "区", "区块链-传染阈值", 0.5f,
@@ -2622,9 +2857,9 @@ namespace RollOfTheScout
                     "【NASA】每次为该太空人减少的炎热（Hot）值（0.05 = 5 点）。默认 0.05。设为 0 关闭。");
                 NasaColdReduce = BindL(config, "太空人", "NASA-寒冷", 0.05f,
                     "【NASA】每次为该太空人减少的寒冷（Cold）值（0.05 = 5 点）。默认 0.05。设为 0 关闭。");
-                NasaExtraBonus = BindL(config, "太空人", "NASA-额外增加", 0.025f,
-                    "【NASA】每次该太空人获得（增加）蛛网 / 捕蝇草时，额外追加的同种状态值（0.025 = 2.5 点）。\n" +
-                    "诅咒不参与该效果。默认 0.025。设为 0 关闭。");
+                NasaExtraBonus = BindL(config, "太空人", "NASA-额外增加", 0.2f,
+                    "【NASA】每次该太空人获得（增加）蛛网 / 捕蝇草时，额外追加的同种状态值（0.2 = 20 点）。\n" +
+                    "诅咒不参与该效果。默认 0.2。设为 0 关闭。");
                 NasaExtraCooldownSeconds = BindL(config, "太空人", "NASA-额外增加-冷却", 1f,
                     "【NASA】每次为「蛛网 / 捕蝇草」额外追加一次后，在多少秒内**不再检测、也不再追加**（秒）。\n" +
                     "用于避免「主机读到的远端状态同步滞后 → 同一笔增加被反复识别 → 状态异常连加」。\n" +
@@ -2697,10 +2932,10 @@ namespace RollOfTheScout
                     "【上瘾】榔王每次食用「非荔莓」食物时增加的困倦值（0.30 = 30 点）。默认 0.30。设为 0 关闭。");
                 AddictionNoBerryInterval = BindL(config, "榔王", "上瘾-未食用间隔", 300f,
                     "【上瘾】距上次食用荔莓超过多少秒后开始持续增加困倦（秒）。默认 300。");
-                AddictionTickInterval = BindL(config, "榔王", "上瘾-检查间隔", 5f,
-                    "【上瘾】超时后每隔多少秒结算一次困倦（秒）。默认 5。");
-                AddictionDrowsyPerTick = BindL(config, "榔王", "上瘾-困倦", 0.05f,
-                    "【上瘾】超时后每次结算增加的困倦值（0.05 = 5 点）。默认 0.05。设为 0 关闭。");
+                AddictionTickInterval = BindL(config, "榔王", "上瘾-检查间隔", 3f,
+                    "【上瘾】超时后每隔多少秒结算一次困倦（秒）。默认 3。");
+                AddictionDrowsyPerTick = BindL(config, "榔王", "上瘾-困倦", 0.025f,
+                    "【上瘾】超时后每次结算增加的困倦值（0.025 = 2.5 点）。默认 0.025。设为 0 关闭。");
 
                 // ---------------- 【纤维化】 ----------------
                 FibrosisInjuryPerEat = BindL(config, "榔王", "纤维化-损伤", 0.05f,
@@ -3238,13 +3473,15 @@ namespace RollOfTheScout
                     "【等价交换】两次触发之间的冷却（秒）。默认 5。设为 0 关闭冷却。");
                 EquivToolItems = BindL(config, "炼金术士", "等价交换-工具物品池",
                     "RopeSpool,ClimbingSpike,RopeShooter,ChainShooter,RescueHook," +
-                    "Anti-Rope Spool,RopeShooterAnti,AntiZooka,Bandages,FirstAidKit," +
+                    "Anti-Rope Spool,RopeShooterAnti,Bandages,FirstAidKit," +
                     "Antidote,Balloon,Dynamite,Lantern,Candle,MagicBean,ScoutCannonItem,PortableStovetopItem," +
-                    "Heat Pack,Sunscreen,Parasol,Glider,Parachute,Binoculars,Compass,Pirate Compass",
-                    "【等价交换】只有拾取这些「工具物品」时才触发（英文逗号分隔的预制体名）。\n" +
-                    "默认：绳索 / 岩钉 / 绳索炮 / 锁链发射器 / 救援抓钩 / 反重绳索 / 反重绳索炮 / 反重力炮 /\n" +
+                    "Heat Pack,Sunscreen,Parasol,Glider,Parachute,Binoculars,Compass,Pirate Compass," +
+                    "Bugle,RitualDagger",
+                    "【等价交换】只有「拾取」这些「工具物品」时才触发（英文逗号分隔的预制体名）。\n" +
+                    "从背包 / 滑稽背包中取出物品**不会**触发（只认拾取动作）。\n" +
+                    "默认：绳索 / 岩钉 / 绳索炮 / 锁链发射器 / 救援抓钩 / 反重绳索 / 反重绳索炮 /\n" +
                     "绷带 / 急救箱 / 解毒剂 / 气球 / 炸药 / 提灯 / 烛台 / 魔豆 / 童子军大炮 / 便携烤炉 /\n" +
-                    "暖宝宝 / 防晒喷雾 / 太阳伞 / 滑翔伞 / 自动降落伞 / 望远镜 / 罗盘 / 海盗罗盘。");
+                    "暖宝宝 / 防晒喷雾 / 太阳伞 / 滑翔伞 / 自动降落伞 / 望远镜 / 罗盘 / 海盗罗盘 / 小号 / 仪式匕首。");
                 EquivStatusPool = BindL(config, "炼金术士", "等价交换-负面状态池",
                     "Injury,Hunger,Poison,Spores,Hot,Cold,Web,Curse,Petrify",
                     "【等价交换】每次触发时，从状态池中随机抽取 1 种负面状态并增加（STATUSTYPE 名，英文逗号分隔）。\n" +

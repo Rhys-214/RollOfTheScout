@@ -623,6 +623,31 @@ namespace RollOfTheScout
         // 和平主义者·和平？：玩家稳定标识 → 本次踢人的冷却结束时刻（去重：一次右键按住会反复广播 StartReaching）
         private readonly Dictionary<string, float> _pacifistKickCooldownUntil = new Dictionary<string, float>();
 
+        // ---- 和平主义者·【和平！】（v1.2.0 新增）----
+        /// <summary>踢人者稳定标识 → 当前连击状态（同一被踢者 + 时间窗口）。</summary>
+        private sealed class PacifistStreakState
+        {
+            public string VictimId;
+            public int Count;
+            public float LastHitAt;
+        }
+        private readonly Dictionary<string, PacifistStreakState> _pacifistStreak
+            = new Dictionary<string, PacifistStreakState>();
+
+        /// <summary>延迟发放的加速（连击达成后 N 秒才给被踢者）。</summary>
+        private sealed class PacifistPendingSprint
+        {
+            public Character Target;
+            public float At;
+        }
+        private readonly List<PacifistPendingSprint> _pacifistPendingSprints = new List<PacifistPendingSprint>();
+
+        // ---- 仓鼠·【清仓止损】（v1.2.0 新增）----
+        /// <summary>玩家稳定标识 → 上一轮采样到的损伤值（用于检测「单次受伤增量」）。</summary>
+        private readonly Dictionary<string, float> _hamsterLastInjury = new Dictionary<string, float>();
+        /// <summary>玩家稳定标识 → 【清仓止损】冷却结束时刻。</summary>
+        private readonly Dictionary<string, float> _hamsterCleanseCooldownUntil = new Dictionary<string, float>();
+
         // 仓鼠·我全都要：负重达标时的加速「续发」守卫 / 额外体力定时器（两者独立）
         // 原版能量饮料的加速（FasterBoi）在已生效时再次饮用不会延长时长，
         // 故加速改为「检测到效果结束即续发」：本表记录玩家稳定标识 → 下次允许续发的时刻。
@@ -631,6 +656,10 @@ namespace RollOfTheScout
 
         // 救火队员·温暖臂膀：背人时的治疗定时器
         private float _firefighterHealTimer;
+        /// <summary>救火队员·【精壮体魄】的结算计时器（秒）。</summary>
+        private float _firefighterSturdyTimer;
+        /// <summary>尽职尽责·首死豁免：已记录过「首次死亡」的玩家稳定标识（每局清空）。</summary>
+        private readonly HashSet<string> _dutyFirstDeathSeen = new HashSet<string>();
 
         // 救火队员·火线救援：玩家稳定标识 → 上一次采样时是否处于「昏迷倒地（未死亡）」状态。
         // 用「false → true」的跳变识别「有玩家进入昏迷」，与 _wasDead 的死亡跳变同套思路。
@@ -697,9 +726,46 @@ namespace RollOfTheScout
         // 用冷却限制结算频率。BeginRun / EndRun 清空。
         private readonly Dictionary<string, float> _narcissistStatusCooldownUntil = new Dictionary<string, float>();
 
+        // ---- 自恋狂·【精致】层数 /【医美】/【完美妆容】（v1.2.0）----
+        /// <summary>玩家稳定标识 → 【精致】层数（整局累计、封顶；死亡清零）。</summary>
+        private readonly Dictionary<string, int> _narcissistRefinedStacks = new Dictionary<string, int>();
+        /// <summary>玩家稳定标识 → 本关已用完的防晒喷雾瓶数（每关重置）。</summary>
+        private readonly Dictionary<string, int> _narcissistBottlesThisLevel = new Dictionary<string, int>();
+        /// <summary>本关已触发过「无限体力」的玩家（每关重置，每关仅一次）。</summary>
+        private readonly HashSet<string> _narcissistInfiniteDoneThisLevel = new HashSet<string>();
+        /// <summary>【完美妆容】的检测计时器（秒）。</summary>
+        private float _narcissistMakeupTimer;
+
+        /// <summary>【医美】延迟发放的一次性增益（避开原版熟食额外体力的同帧结算）。</summary>
+        private sealed class NarcissistPendingBeauty
+        {
+            public Character Target;
+            public float At;
+            public float Stamina;
+            public int PetrifyReduce;
+            public bool AloeSprint;
+        }
+        private readonly List<NarcissistPendingBeauty> _narcissistPendingBeauty
+            = new List<NarcissistPendingBeauty>();
+
         // 独狼·独行长路：两个独立定时器（互斥的两条效果各按自己的间隔计时）
         private float _loneWolfSoloTimer;    // 独行（远离所有玩家）每「独行-间隔」秒一次额外体力
         private float _loneWolfDrowsyTimer;  // 同伴（附近有玩家）每「同伴-困倦间隔」秒一次困倦
+
+        // ---- 独狼·层数 /【独狼归队】（v1.2.0）----
+        /// <summary>玩家稳定标识 → 【独狼】层数（每 30 秒独行 +1，封顶可配）。</summary>
+        private readonly Dictionary<string, int> _loneWolfStacks = new Dictionary<string, int>();
+        /// <summary>玩家稳定标识 → 【独狼归队】冷却结束时刻。</summary>
+        private readonly Dictionary<string, float> _loneWolfReturnCooldownUntil = new Dictionary<string, float>();
+        /// <summary>【独狼】层数减伤的定时器（秒）。</summary>
+        private float _loneWolfStackHealTimer;
+        /// <summary>当前关卡篝火（由 Campfire.Light_Rpc 补丁记录），用于「篝火附近不生效」判定。</summary>
+        private Campfire _currentCampfire;
+
+        // 篝火缓存（1 秒）：MapHandler.CurrentCampfire 会做一次层级查找，
+        // 独狼/亡灵/区块链等豁免判定每帧都可能调用，必须避免每帧搜索。
+        private Campfire _campfireCache;
+        private float _campfireCacheUntil;
 
         // 炮手·开炮：每「大炮间隔」秒发放一次童子军大炮的定时器
         private float _gunnerCannonTimer;
@@ -708,6 +774,18 @@ namespace RollOfTheScout
         // 与 M·「享受」同理（硬约束 #5）：被动感知只能靠「主机轮询同步值 + 对比快照」，
         // 损伤较上一轮增加即视为「本次受到损伤」，随即发放炸药。
         private readonly Dictionary<string, float> _gunnerInjurySnapshot = new Dictionary<string, float>();
+
+        // ---- 炮手·火力（v1.2.0）----
+        /// <summary>由【火力】绑上、需要在到期时由主机主动清除的气球（原版也会在 10 秒自爆，二者取先到者）。</summary>
+        private readonly List<TimedBalloon> _timedBalloons = new List<TimedBalloon>();
+
+        /// <summary>一只「限时气球」：持有引用以便到期时 PhotonNetwork.Destroy（仅主机持有）。</summary>
+        private sealed class TimedBalloon
+        {
+            public TiedBalloon Balloon;
+            public float DestroyAt;
+            public string Reason;
+        }
 
         // 乐队成员·乐器：每「乐器-检测间隔」秒扫描一次物品栏的定时器
         private float _bandInstrumentTimer;
@@ -1074,6 +1152,50 @@ namespace RollOfTheScout
         /// <summary>榔王两条食用通道之间的去重窗口（秒）。</summary>
         private const float LangwangEatDedupWindow = 0.5f;
 
+        // ===============================================================
+        // 刺客（Assassin）：【刺杀】/【契约】/【藏刃】
+        // ===============================================================
+
+        /// <summary>刺客【契约】/【藏刃】的每名玩家状态。</summary>
+        private sealed class AssassinState
+        {
+            /// <summary>当前委托人稳定标识（null / 空 = 尚无委托人）。</summary>
+            public string TargetId;
+            /// <summary>委托关系建立时的关卡序号（与 LevelSerial 不一致时立即重新指定）。</summary>
+            public int LevelSerial = -1;
+            /// <summary>本关委托人是否死亡过（为 false 才能在进入新关卡时领取达成奖励）。</summary>
+            public bool TargetDiedThisLevel;
+            /// <summary>上一轮观测到的委托人死亡状态（用于死亡事件边沿检测）。</summary>
+            public bool TargetWasDead;
+            /// <summary>下一次羁绊结算时刻。</summary>
+            public float NextBondAt;
+            /// <summary>下一次【藏刃】检测时刻。</summary>
+            public float NextBladeAt;
+        }
+
+        private readonly Dictionary<string, AssassinState> _assassinStates
+            = new Dictionary<string, AssassinState>();
+
+        /// <summary>【藏刃】认定的「武器」预制体名。</summary>
+        private static readonly HashSet<string> AssassinWeaponNames = new HashSet<string>
+        {
+            ItemNames.RitualDagger,
+            ItemNames.Blowgun,
+        };
+
+        /// <summary>【契约】委托人可被削减的负面状态（荆棘 / 箭 无法由主机下发，故不在其中）。</summary>
+        private static readonly CharacterAfflictions.STATUSTYPE[] AssassinPatronDebuffTypes =
+        {
+            CharacterAfflictions.STATUSTYPE.Injury,
+            CharacterAfflictions.STATUSTYPE.Poison,
+            CharacterAfflictions.STATUSTYPE.Spores,
+            CharacterAfflictions.STATUSTYPE.Cold,
+            CharacterAfflictions.STATUSTYPE.Hot,
+            CharacterAfflictions.STATUSTYPE.Drowsy,
+            CharacterAfflictions.STATUSTYPE.Web,
+            CharacterAfflictions.STATUSTYPE.FlyTrap,
+        };
+
         /// <summary>「荔莓物品」解析缓存（配置字符串 → 预制体名集合）。</summary>
         private string _langwangBerryRaw;
         private readonly HashSet<string> _langwangBerryItems = new HashSet<string>();
@@ -1104,6 +1226,24 @@ namespace RollOfTheScout
         /// <summary>玩家稳定标识 → 当前复制到的职业效果记录（用于窗口内续发）。</summary>
         private readonly Dictionary<string, ProgrammerCopy> _programmerCopies
             = new Dictionary<string, ProgrammerCopy>();
+
+        /// <summary>
+        /// 【开挂·传送】判定「自身是否存在负面状态」用的状态池（与混乱末影人【传送】的检测池一致）。
+        /// 静态只读，避免每次复制判定都新建列表。
+        /// </summary>
+        private static readonly List<CharacterAfflictions.STATUSTYPE> ChaosEndermanStatuses
+            = new List<CharacterAfflictions.STATUSTYPE>
+            {
+                CharacterAfflictions.STATUSTYPE.Injury,
+                CharacterAfflictions.STATUSTYPE.Hot,
+                CharacterAfflictions.STATUSTYPE.Cold,
+                CharacterAfflictions.STATUSTYPE.Poison,
+                CharacterAfflictions.STATUSTYPE.Spores,
+                CharacterAfflictions.STATUSTYPE.Thorns,
+                CharacterAfflictions.STATUSTYPE.Drowsy,
+                CharacterAfflictions.STATUSTYPE.Curse,
+                CharacterAfflictions.STATUSTYPE.Arrow,
+            };
 
         // ===============================================================
         // 混乱末影人（ChaosEnderman）：【混乱传送】/【混乱】/【末影】
@@ -1318,8 +1458,6 @@ namespace RollOfTheScout
             /// <summary>需从 3 个物品栏移除的物品预制体名（最多 2 件）。</summary>
             public string Item1;
             public string Item2;
-            /// <summary>物品栏已满时「在脚下生成」的物品（清理时销毁，避免「继承」）。</summary>
-            public List<GameObject> GroundItems;
             /// <summary>是否需清空背包槽（背包类效果）。</summary>
             public bool RemoveBackpack;
             /// <summary>需反向撤销的状态（1~2 项，存**已施加的有符号量**，撤销时取相反数）。</summary>
@@ -1808,7 +1946,7 @@ namespace RollOfTheScout
             if (!_ledger.TryReassign(character, out _, out var newType))
             {
                 Plugin.Log.LogInfo(
-                    $"[RollOfTheScout] 转职：{Nick(character)} 附近没有可转的其他职业（其余职业名额已占满），本次不生效。");
+                    $"[RollOfTheScout] 转职：{Nick(character)} 本局已无「未担任过且名额未满」的职业，本次不生效（不消耗转职次数）。");
                 return;
             }
 
@@ -1876,6 +2014,8 @@ namespace RollOfTheScout
             _gargoyleStates.Remove(id);
             // 炼金术士：改职后清掉该玩家本局累计的石头 / 汲取次数与背人基线，避免跨职业继承。
             _alchemistStates.Remove(id);
+            // 刺客：改职后丢弃委托人关系与两个计时器，避免重新成为刺客时沿用旧委托。
+            _assassinStates.Remove(id);
             // 改职说明该玩家此刻存活（能食用转职物品），因此不再属于「中途加入·灵魂待复活」
             _joinSouls.Remove(id);
             _joinSoulAliveSince.Remove(id);
@@ -1920,6 +2060,9 @@ namespace RollOfTheScout
 
                 // 自恋狂·精致 / 化学中毒：用完 1 瓶防晒喷雾（兜底通道之一，见 OnNarcissistSunscreenUsedUp）
                 OnNarcissistSunscreenConsumed(item, character);
+
+                // 自恋狂·医美：食用药用根茎 / 芦荟 / 半个椰子 / 万灵药
+                OnNarcissistBeautyConsumed(item, character);
 
                 // 领队·迈尔斯残魂·封印之力：使用（食用）童军宝石道具
                 OnMilesGemConsumed(item, character);
@@ -1967,6 +2110,9 @@ namespace RollOfTheScout
             if (!_inRun) return;
             if (item == null || character == null) return;
             if (_ledger.GetClass(character) != ClassType.Savage) return;
+
+            // 只处理「真正能吃」的物品：使用岩钉 / 防晒喷雾等道具不触发（同源 BUG 修复）
+            if (!IsEdibleItem(item)) return;
 
             float damage = ModConfig.Savage.EatDamage.Value;
             if (damage <= 0f) return;
@@ -2143,6 +2289,17 @@ namespace RollOfTheScout
             // 去重：同一次食用不要被两条通道处理两次
             if (_memeGuardUntil.TryGetValue(id, out float guardUntil) && Time.time < guardUntil) return;
             _memeGuardUntil[id] = Time.time + MemeDedupWindow;
+
+            // 篝火豁免：前 N 关内、食用者处于当前关卡篝火附近时，本次不转职。
+            // 放在去重窗口之后，避免同一次食用的第二条通道重复打印日志。
+            if (IsInCampfireSafeZone(character,
+                    ModConfig.Daihao.MemeCampfireSafeLevels.Value,
+                    ModConfig.Daihao.MemeCampfireSafeRadius.Value))
+            {
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 模因污染：{Nick(character)} 处于篝火豁免范围内，本次不转职为待皓。");
+                return;
+            }
 
             ClassType oldType = _ledger.GetClass(character);
             if (!_ledger.ForceAssign(character, ClassType.Daihao)) return;
@@ -2510,6 +2667,11 @@ namespace RollOfTheScout
                 _levelGrantAttempts.Clear();
                 _avatarApplied.Clear();
                 _avatarNextCheck.Clear();
+                // 刺客·契约：先结算上一关的达成奖励，再按「最近的存活其他玩家」重新指定委托人
+                OnAssassinNewLevel(characters);
+                // 自恋狂：【精致】层数跨关保留，但「每 N 瓶一次无限体力」每关重置
+                _narcissistBottlesThisLevel.Clear();
+                _narcissistInfiniteDoneThisLevel.Clear();
                 // 迈尔斯残魂·众魂阻挠：每次进入新关卡 +诅咒（进入天底则不加，由该方法内部判定）
                 OnMilesSoulNewLevel(characters);
                 PandoraModeBridge.RaiseNewLevelStarted(LevelSerial);
@@ -2588,11 +2750,18 @@ namespace RollOfTheScout
             _cookFoodTimer = 0f;
             _cookStressTimer = 0f;
             _hamsterSprintGuardUntil.Clear();
+            _hamsterLastInjury.Clear();
+            _hamsterCleanseCooldownUntil.Clear();
             _hamsterExtraTimer = 0f;
             _firefighterHealTimer = 0f;
+            _firefighterSturdyTimer = 0f;
+            _dutyFirstDeathSeen.Clear();
             _downedPollTimer = 0f;
             _loneWolfSoloTimer = 0f;
             _loneWolfDrowsyTimer = 0f;
+            _loneWolfStacks.Clear();
+            _loneWolfReturnCooldownUntil.Clear();
+            _loneWolfStackHealTimer = 0f;
             _gunnerCannonTimer = 0f;
             _bandInstrumentTimer = 0f;
             _bandGroupTimer = 0f;
@@ -2636,6 +2805,8 @@ namespace RollOfTheScout
             _chefCookCount.Clear();
             _chefBreakerUntil.Clear();
             _pacifistKickCooldownUntil.Clear();
+            _pacifistStreak.Clear();
+            _pacifistPendingSprints.Clear();
             _wasDowned.Clear();
             _wasSkeleton.Clear();
             _necromancerFirstHumanRevive.Clear();
@@ -2645,8 +2816,18 @@ namespace RollOfTheScout
             _dutyCooldownUntil.Clear();
             _narcissistSunscreenGuardUntil.Clear();
             _narcissistStatusCooldownUntil.Clear();
+            _narcissistRefinedStacks.Clear();
+            _narcissistBottlesThisLevel.Clear();
+            _narcissistInfiniteDoneThisLevel.Clear();
+            _narcissistMakeupTimer = 0f;
+            _narcissistPendingBeauty.Clear();
             _hamsterSprintGuardUntil.Clear();
+            _hamsterLastInjury.Clear();
+            _hamsterCleanseCooldownUntil.Clear();
             _gunnerInjurySnapshot.Clear();
+            _timedBalloons.Clear();
+            _campfireCache = null;
+            _campfireCacheUntil = 0f;
             _bandBlowCount.Clear();
             _bandBlowCooldownUntil.Clear();
             _bandRadiusBonus.Clear();
@@ -2697,6 +2878,7 @@ namespace RollOfTheScout
             _langwangBerryTimer = 0f;
             _langwangAddictionTimer = 0f;
             _langwangLastBerryAt.Clear();
+            _assassinStates.Clear();
             _langwangBerryStreak.Clear();
             _langwangEatGuardUntil.Clear();
             _transcendentBlockchainLogged.Clear();
@@ -2832,6 +3014,8 @@ namespace RollOfTheScout
             _chefCookCount.Clear();
             _chefBreakerUntil.Clear();
             _pacifistKickCooldownUntil.Clear();
+            _pacifistStreak.Clear();
+            _pacifistPendingSprints.Clear();
             _wasDowned.Clear();
             _wasSkeleton.Clear();
             _necromancerFirstHumanRevive.Clear();
@@ -2841,8 +3025,18 @@ namespace RollOfTheScout
             _dutyCooldownUntil.Clear();
             _narcissistSunscreenGuardUntil.Clear();
             _narcissistStatusCooldownUntil.Clear();
+            _narcissistRefinedStacks.Clear();
+            _narcissistBottlesThisLevel.Clear();
+            _narcissistInfiniteDoneThisLevel.Clear();
+            _narcissistMakeupTimer = 0f;
+            _narcissistPendingBeauty.Clear();
             _hamsterSprintGuardUntil.Clear();
+            _hamsterLastInjury.Clear();
+            _hamsterCleanseCooldownUntil.Clear();
             _gunnerInjurySnapshot.Clear();
+            _timedBalloons.Clear();
+            _campfireCache = null;
+            _campfireCacheUntil = 0f;
             _bandBlowCount.Clear();
             _bandBlowCooldownUntil.Clear();
             _bandRadiusBonus.Clear();
@@ -2893,6 +3087,7 @@ namespace RollOfTheScout
             _langwangBerryTimer = 0f;
             _langwangAddictionTimer = 0f;
             _langwangLastBerryAt.Clear();
+            _assassinStates.Clear();
             _langwangBerryStreak.Clear();
             _langwangEatGuardUntil.Clear();
             _transcendentBlockchainLogged.Clear();
@@ -3198,6 +3393,218 @@ namespace RollOfTheScout
         }
 
         /// <summary>
+        /// 刺客·【契约】/【藏刃】的每帧驱动（内部各自按配置间隔节流）：
+        /// · 【契约】维持「委托人」委托关系、检测委托人死亡（边沿）并结算 15 米内的羁绊；
+        /// · 【藏刃】每 N 秒检测 3 个物品栏是否全为武器，满足则给一次加速（结束后清除困倦）。
+        /// 只有房间内存在刺客时才遍历角色，其余情况早退。
+        /// </summary>
+        private void TickAssassin(List<Character> characters)
+        {
+            if (!_ledger.HasClassInRoom(ClassType.Assassin)) return;
+
+            float bondInterval = Mathf.Max(1f, ModConfig.Assassin.ContractIntervalSeconds.Value);
+            float radius = Mathf.Max(0f, ModConfig.Assassin.ContractRadius.Value);
+            float stamina = Mathf.Max(0f, ModConfig.Assassin.ContractAssassinStamina.Value);
+            float reduce = Mathf.Max(0f, ModConfig.Assassin.ContractTargetDebuffReduce.Value);
+            float curse = Mathf.Max(0f, ModConfig.Assassin.ContractDeathCurse.Value);
+            float bladeInterval = Mathf.Max(1f, ModConfig.Assassin.BladeIntervalSeconds.Value);
+            float bladeDrowsy = ModConfig.Assassin.BladeSprintClearDrowsy.Value;
+
+            foreach (var a in characters)
+            {
+                if (_ledger.GetClass(a) != ClassType.Assassin) continue;
+
+                string id = _ledger.IdOf(a);
+                if (string.IsNullOrEmpty(id)) continue;
+                if (IsDead(a)) continue;   // 死亡 / 昏迷：不结算、不选人
+
+                if (!_assassinStates.TryGetValue(id, out var st))
+                {
+                    st = new AssassinState();
+                    _assassinStates[id] = st;
+                }
+
+                // 关卡变化 / 尚无委托人 → 指定（优先最近的存活其他玩家）
+                if (string.IsNullOrEmpty(st.TargetId) || st.LevelSerial != LevelSerial)
+                {
+                    st.LevelSerial = LevelSerial;
+                    AssignAssassinContract(a, id, st);
+                }
+
+                Character target = FindCharacterByStableId(st.TargetId);
+                if (target == null)
+                {
+                    // 委托人已离开房间 → 立即重新指定
+                    AssignAssassinContract(a, id, st);
+                    target = FindCharacterByStableId(st.TargetId);
+                }
+
+                if (target != null)
+                {
+                    bool deadNow = IsTrueDead(target);
+
+                    // ---- 委托人死亡：每次 +诅咒（同一关卡内可叠加）----
+                    if (deadNow && !st.TargetWasDead)
+                    {
+                        st.TargetDiedThisLevel = true;
+                        if (curse > 0f)
+                            HostApi.ApplyStatus(a, CharacterAfflictions.STATUSTYPE.Curse, curse);
+                        Plugin.Log.LogInfo(
+                            $"[RollOfTheScout] 契约：委托人 {Nick(target)} 死亡，{Nick(a)} 诅咒 +{curse * 100f:0.#}");
+                    }
+                    st.TargetWasDead = deadNow;
+
+                    // ---- 羁绊：每「羁绊间隔」秒结算一次 ----
+                    if (Time.time >= st.NextBondAt)
+                    {
+                        st.NextBondAt = Time.time + bondInterval;
+                        if (!deadNow && Vector3.Distance(a.Center, target.Center) <= radius)
+                        {
+                            if (stamina > 0f) HostApi.BoostExtraStamina(a, stamina);
+                            if (reduce > 0f) ReduceAssassinPatronDebuffs(target, reduce);
+                        }
+                    }
+                }
+
+                // ---- 【藏刃】 ----
+                if (Time.time >= st.NextBladeAt)
+                {
+                    st.NextBladeAt = Time.time + bladeInterval;
+                    if (IsAllWeaponsInInventory(a))
+                    {
+                        GrantSprint(a, "藏刃", true, bladeDrowsy);
+                        Plugin.Log.LogInfo($"[RollOfTheScout] 藏刃：{Nick(a)} 物品栏全为武器，获得一次加速（结束后清除困倦）。");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 刺客·【契约】：进入新关卡时先结算「上一关委托人是否死亡」，再重新指定委托人。
+        /// 奖励 = 清除诅咒 / 石化以外的全部负面 + 额外体力；上一关委托人死亡过则不发放。
+        /// </summary>
+        private void OnAssassinNewLevel(List<Character> characters)
+        {
+            if (!_ledger.HasClassInRoom(ClassType.Assassin)) return;
+
+            float stamina = Mathf.Max(0f, ModConfig.Assassin.ContractClearStamina.Value);
+
+            foreach (var a in characters)
+            {
+                if (_ledger.GetClass(a) != ClassType.Assassin) continue;
+
+                string id = _ledger.IdOf(a);
+                if (string.IsNullOrEmpty(id)) continue;
+
+                _assassinStates.TryGetValue(id, out var st);
+                if (st == null)
+                {
+                    st = new AssassinState();
+                    _assassinStates[id] = st;
+                }
+
+                // 上一关有委托人且从未死亡 → 达成奖励（旧委托失效前结算）
+                if (!string.IsNullOrEmpty(st.TargetId) && !st.TargetDiedThisLevel && !IsTrueDead(a))
+                {
+                    HostApi.ClearNegativeStatuses(a, excludeCurse: true, excludePetrify: true);   // 诅咒 / 石化 除外
+                    if (stamina > 0f) HostApi.BoostExtraStamina(a, stamina);
+                    Plugin.Log.LogInfo(
+                        $"[RollOfTheScout] 契约：委托人未在该关阵亡，{Nick(a)} 清除负面（诅咒 / 石化除外）并 +{stamina * 100f:0.#} 额外体力。");
+                }
+
+                // 旧委托失效，按新关卡重新指定
+                st.TargetId = null;
+                st.TargetDiedThisLevel = false;
+                st.TargetWasDead = false;
+                st.NextBondAt = 0f;
+                st.NextBladeAt = 0f;
+                st.LevelSerial = LevelSerial;
+                AssignAssassinContract(a, id, st);
+            }
+        }
+
+        /// <summary>
+        /// 刺客·【契约】：把委托人选为「距离最近的、存活的其他玩家」。
+        /// 单人房 / 其他玩家全部死亡时无法指定，保持无委托人，下一次检测再试。
+        /// </summary>
+        private void AssignAssassinContract(Character assassin, string id, AssassinState st)
+        {
+            Character best = null;
+            float bestDist = float.MaxValue;
+
+            foreach (var c in Character.AllCharacters)
+            {
+                if (c == null || c == assassin) continue;
+                if (c.photonView == null) continue;
+                if (IsTrueDead(c)) continue;
+
+                string otherId = _ledger.IdOf(c);
+                if (string.IsNullOrEmpty(otherId) || otherId == id) continue;
+
+                float d = Vector3.Distance(assassin.Center, c.Center);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = c;
+                }
+            }
+
+            if (best == null) return;
+
+            st.TargetId = _ledger.IdOf(best);
+            st.LevelSerial = LevelSerial;
+            st.TargetDiedThisLevel = false;
+            st.TargetWasDead = false;
+            Plugin.Log.LogInfo(
+                $"[RollOfTheScout] 契约：{Nick(assassin)} 的委托人指定为 {Nick(best)}（相距 {bestDist:0.#} 米）。");
+
+            // 定向提示：刺客、被指定的委托人本人、房主主机各看到一条（先英文后中文）。
+            ShowTargetedNotice(assassin, best,
+                $"Assassin · Contract: this level {Nick(assassin)}'s \"Patron\" is {Nick(best)}\n"
+                + $"刺客·契约：本关{Nick(assassin)}“委托人”为{Nick(best)}");
+        }
+
+        /// <summary>按稳定标识反查当前在场角色（不存在 / 已离开房间时返回 null）。</summary>
+        private Character FindCharacterByStableId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            foreach (var c in Character.AllCharacters)
+            {
+                if (c == null || c.photonView == null) continue;
+                if (_ledger.IdOf(c) == id) return c;
+            }
+            return null;
+        }
+
+        /// <summary>【契约】羁绊：削减委托人 8 项可远端下发的负面状态（合并为 4 条 RPC）。</summary>
+        private static void ReduceAssassinPatronDebuffs(Character target, float amount)
+        {
+            var t = AssassinPatronDebuffTypes;
+            HostApi.ApplyStatusPair(target, t[0], -amount, t[1], -amount);
+            HostApi.ApplyStatusPair(target, t[2], -amount, t[3], -amount);
+            HostApi.ApplyStatusPair(target, t[4], -amount, t[5], -amount);
+            HostApi.ApplyStatusPair(target, t[6], -amount, t[7], -amount);
+        }
+
+        /// <summary>【藏刃】判定：3 个物品栏**全部**非空且都是仪式匕首 / 吹箭筒。</summary>
+        private static bool IsAllWeaponsInInventory(Character c)
+        {
+            if (c == null || c.player == null || c.player.itemSlots == null) return false;
+
+            var slots = c.player.itemSlots;
+            if (slots.Length < 3) return false;
+
+            for (int i = 0; i < 3; i++)
+            {
+                var slot = slots[i];
+                if (slot == null || slot.IsEmpty()) return false;
+                if (slot.prefab == null) return false;
+                if (!AssassinWeaponNames.Contains(PrefabNameOf(slot.prefab))) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// 挑战者·顶级玩家：把配置数量的黄金抓钩（`RescueHook_Infinite`）与滑翔翼（`Glider`）
         /// **强制覆盖**写入该玩家物品栏 1、2（不做空位检查，先清空目标槽位再写入）。
         /// 这样「游玩途中转职为挑战者（物品栏已满）」与「中途加入后从灵魂状态复活」两种情况
@@ -3363,6 +3770,42 @@ namespace RollOfTheScout
         }
 
         /// <summary>
+        /// 童军·【开箱】：玩家打开行李箱时，若该玩家是童军则减少少量饥饿与损伤。
+        ///
+        /// 由 <c>Patches.ScoutLuggagePatch</c> 挂在原版 <c>Luggage.OpenLuggageRPC(bool)</c> 的 Postfix 上，
+        /// 通过 RPC 的 <c>PhotonMessageInfo.Sender</c> 还原开箱者（主机本地开箱时退回 LocalPlayer）。
+        ///
+        /// 性能：只有真实开箱事件才执行；按 ActorNumber 线性查找在场角色（默认 ≤4 人），
+        /// 再用一次合并 RPC 同时下发饥饿与损伤，避免两次网络包。
+        /// </summary>
+        public void OnLuggageOpened(int actorNumber)
+        {
+            if (!_inRun) return;
+            if (!PhotonNetwork.IsMasterClient) return;
+            if (actorNumber <= 0) return;
+            if (!ModConfig.Scout.Enabled.Value) return;
+
+            Character opener = null;
+            foreach (var c in Character.AllCharacters)
+            {
+                if (c == null || c.photonView == null || c.photonView.Owner == null) continue;
+                if (c.photonView.Owner.ActorNumber != actorNumber) continue;
+                opener = c;
+                break;
+            }
+            if (opener == null) return;
+            if (_ledger.GetClass(opener) != ClassType.Scout) return;
+
+            float hunger = Mathf.Max(0f, ModConfig.Scout.OpenBoxHunger.Value);
+            float injury = Mathf.Max(0f, ModConfig.Scout.OpenBoxInjury.Value);
+            if (hunger <= 0f && injury <= 0f) return;
+
+            HostApi.ApplyStatusPair(opener,
+                CharacterAfflictions.STATUSTYPE.Hunger, -hunger,
+                CharacterAfflictions.STATUSTYPE.Injury, -injury);
+        }
+
+        /// <summary>
         /// 童军·行李「物品池」：按配置字符串缓存解析结果（配置不变则复用，避免每帧 <c>ParseList</c> 的字符串分配）。
         /// 返回的列表**只读**使用（<see cref="WeightedPicker.PickUnique"/> 内部会自行复制，不会改动它）。
         /// </summary>
@@ -3443,50 +3886,210 @@ namespace RollOfTheScout
         private void TickLoneWolf(List<Character> characters)
         {
             float dt = Time.deltaTime;
+            bool inRun = _inRun;
 
-            // ---- 独行：远离所有其他玩家，每「独行-间隔」秒一次额外体力 ----
-            float soloInterval = ModConfig.LoneWolf.SoloIntervalSeconds.Value;
+            float soloInterval = Mathf.Max(1f, ModConfig.LoneWolf.SoloIntervalSeconds.Value);
+            float soloStamina = ModConfig.LoneWolf.SoloExtraStamina.Value;
+            float soloRadius = ModConfig.LoneWolf.SoloRadius.Value;
+            int stackCap = Mathf.Max(1, ModConfig.LoneWolf.StackCap.Value);
+
+            float drowsyInterval = ModConfig.LoneWolf.NearbyDrowsyInterval.Value;
+            float drowsy = ModConfig.LoneWolf.NearbyDrowsy.Value;
+            float nearbyRadius = ModConfig.LoneWolf.NearbyRadius.Value;
+
+            float returnRadius = Mathf.Max(0f, ModConfig.LoneWolf.ReturnRadius.Value);
+            float returnStaminaPerStack = ModConfig.LoneWolf.ReturnStaminaPerStack.Value;
+            float returnDrowsyReduce = ModConfig.LoneWolf.ReturnDrowsyReduce.Value;
+            int returnSprintStacks = Mathf.Max(1, ModConfig.LoneWolf.ReturnSprintStacks.Value);
+            float returnCooldown = Mathf.Max(0f, ModConfig.LoneWolf.ReturnCooldownSeconds.Value);
+
+            float healInterval = Mathf.Max(1f, ModConfig.LoneWolf.StackHealIntervalSeconds.Value);
+            float healAmount = ModConfig.LoneWolf.StackHealAmount.Value;
+            int healStacks = Mathf.Max(1, ModConfig.LoneWolf.StackHealStacks.Value);
+
+            // ---- ① 独行：每「独行-间隔」秒 +额外体力 + 层数 ----
             _loneWolfSoloTimer += dt;
+            bool soloTick = false;
             if (soloInterval > 0f && _loneWolfSoloTimer >= soloInterval)
             {
                 _loneWolfSoloTimer = 0f;
-                float stamina = ModConfig.LoneWolf.SoloExtraStamina.Value;
-                float soloRadius = ModConfig.LoneWolf.SoloRadius.Value;
-                if (stamina != 0f)
-                {
-                    foreach (var wolf in characters)
-                    {
-                        if (_ledger.GetClass(wolf) != ClassType.LoneWolf) continue;
-                        if (IsDead(wolf)) continue;
-                        if (HasOtherPlayerWithin(wolf, soloRadius)) continue;
-                        HostApi.BoostExtraStamina(wolf, stamina);
-                        Plugin.Log.LogInfo(
-                            $"[RollOfTheScout] 独行长路：{Nick(wolf)} 半径 {soloRadius:0.#} 米内无人，额外体力+{stamina * 100f:0.#}");
-                    }
-                }
+                soloTick = true;
             }
 
-            // ---- 同伴：附近有玩家，每「同伴-困倦间隔」秒一次困倦 ----
-            float drowsyInterval = ModConfig.LoneWolf.NearbyDrowsyInterval.Value;
+            // ---- ② 同伴：每「同伴-困倦间隔」秒 +困倦（与归队消耗同帧判定）----
             _loneWolfDrowsyTimer += dt;
+            bool drowsyTick = false;
             if (drowsyInterval > 0f && _loneWolfDrowsyTimer >= drowsyInterval)
             {
                 _loneWolfDrowsyTimer = 0f;
-                float drowsy = ModConfig.LoneWolf.NearbyDrowsy.Value;
-                float nearbyRadius = ModConfig.LoneWolf.NearbyRadius.Value;
-                if (drowsy != 0f)
+                drowsyTick = true;
+            }
+
+            // ---- ③ 每「层数-减伤间隔」秒：层数达标则自身 −损伤 ----
+            _loneWolfStackHealTimer += dt;
+            bool healTick = false;
+            if (healInterval > 0f && _loneWolfStackHealTimer >= healInterval)
+            {
+                _loneWolfStackHealTimer = 0f;
+                healTick = true;
+            }
+
+            if (!inRun) return;
+            if (!soloTick && !drowsyTick && !healTick) return;
+
+            foreach (var wolf in characters)
+            {
+                if (_ledger.GetClass(wolf) != ClassType.LoneWolf) continue;
+                if (IsDead(wolf)) continue;
+
+                string id = _ledger.IdOf(wolf);
+                if (string.IsNullOrEmpty(id)) continue;
+
+                // 篝火豁免：第 1~N 关、且距当前关卡篝火 M 米内 → 整条【独行长路】不生效
+                if (IsInLoneWolfCampfireSafeZone(wolf)) continue;
+
+                bool near = HasOtherPlayerWithin(wolf, nearbyRadius);
+
+                // 独行：远离所有人 → +额外体力 + 层数
+                if (soloTick && !near && !HasOtherPlayerWithin(wolf, soloRadius))
                 {
-                    foreach (var wolf in characters)
+                    if (soloStamina != 0f) HostApi.BoostExtraStamina(wolf, soloStamina);
+                    _loneWolfStacks.TryGetValue(id, out int s);
+                    if (s < stackCap) _loneWolfStacks[id] = s + 1;
+                    Plugin.Log.LogInfo(
+                        $"[RollOfTheScout] 独行长路：{Nick(wolf)} 半径 {soloRadius:0.#} 米内无人，额外体力+{soloStamina * 100f:0.#}、层数+1（{Mathf.Min(s + 1, stackCap)}/{stackCap}）");
+                }
+
+                // 同伴：附近有人 → +困倦
+                if (drowsyTick && drowsy != 0f && near)
+                {
+                    HostApi.ApplyStatus(wolf, CharacterAfflictions.STATUSTYPE.Drowsy, drowsy);
+                    Plugin.Log.LogInfo(
+                        $"[RollOfTheScout] 独行长路：{Nick(wolf)} 半径 {nearbyRadius:0.#} 米内有玩家，困倦+{drowsy * 100f:0.#}");
+                }
+
+                // 层数减伤
+                if (healTick && healAmount > 0f)
+                {
+                    _loneWolfStacks.TryGetValue(id, out int hs);
+                    if (hs >= healStacks)
                     {
-                        if (_ledger.GetClass(wolf) != ClassType.LoneWolf) continue;
-                        if (IsDead(wolf)) continue;
-                        if (!HasOtherPlayerWithin(wolf, nearbyRadius)) continue;
-                        HostApi.ApplyStatus(wolf, CharacterAfflictions.STATUSTYPE.Drowsy, drowsy);
-                        Plugin.Log.LogInfo(
-                            $"[RollOfTheScout] 独行长路：{Nick(wolf)} 半径 {nearbyRadius:0.#} 米内有玩家，困倦+{drowsy * 100f:0.#}");
+                        HostApi.ApplyStatus(wolf, CharacterAfflictions.STATUSTYPE.Injury, -healAmount);
+                        Plugin.Log.LogInfo($"[RollOfTheScout] 独狼：{Nick(wolf)} 层数 {hs}，损伤-{healAmount * 100f:0.#}");
                     }
                 }
+
+                // ---- 【独狼归队】：层数 > 0 且附近有人 → 立即清零并给周围玩家增益 ----
+                _loneWolfStacks.TryGetValue(id, out int stacks);
+                if (stacks <= 0 || !near) continue;
+
+                _loneWolfStacks[id] = 0;
+
+                // 定向提示：独狼本人 + 房主主机（层数确实被消耗时都提示，含冷却期间）。
+                ShowTargetedNotice(wolf, null,
+                    $"LoneWolf · Reunion: consumed {stacks} 【LoneWolf】 stack(s) this time\n"
+                    + $"独狼归队：本次消耗【独狼】层数 {stacks}");
+
+                bool cooling = returnCooldown > 0f
+                    && _loneWolfReturnCooldownUntil.TryGetValue(id, out float until)
+                    && Time.time < until;
+
+                if (cooling)
+                {
+                    Plugin.Log.LogInfo(
+                        $"[RollOfTheScout] 独狼归队：{Nick(wolf)} 消耗 {stacks} 层，但冷却中（不给增益）。");
+                    continue;
+                }
+
+                if (returnCooldown > 0f) _loneWolfReturnCooldownUntil[id] = Time.time + returnCooldown;
+
+                float stamina = returnStaminaPerStack * stacks;
+                bool sprint = stacks >= returnSprintStacks;
+                int n = 0;
+                foreach (var t in HostApi.GetCharactersInRadius(wolf.Center, returnRadius))
+                {
+                    if (t == null || t == wolf) continue;
+                    if (IsDead(t)) continue;
+                    if (stamina != 0f) HostApi.BoostExtraStamina(t, stamina);
+                    if (returnDrowsyReduce > 0f)
+                        HostApi.ApplyStatus(t, CharacterAfflictions.STATUSTYPE.Drowsy, -returnDrowsyReduce);
+                    if (sprint) GrantSprint(t, "独狼归队");
+                    n++;
+                }
+
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 独狼归队：{Nick(wolf)} 消耗 {stacks} 层，为半径 {returnRadius:0.#} 米内 {n} 名玩家 +{stamina * 100f:0.#} 额外体力、-{returnDrowsyReduce * 100f:0.#} 困倦" +
+                    (sprint ? "，并额外给一次加速。" : "。"));
             }
+        }
+
+        /// <summary>
+        /// 通用「前 N 关、距当前关卡篝火 M 米内」判定。
+        /// 主判据为原版 <c>MapHandler.CurrentCampfire</c>（当前关卡山顶篝火，跨关后仍有效）；
+        /// 取不到时回退到 <c>Campfire.Light_Rpc</c> 补丁记录的 <see cref="SetCurrentCampfire"/>（可能已随场景销毁）。
+        /// 关卡序号由 <see cref="LevelSerial"/> 提供（进入新关卡 +1）。
+        /// 未取到篝火 / 已过豁免关数 / 半径或关数设为 0 时，均视为「不在豁免区」。
+        /// </summary>
+        private bool IsInCampfireSafeZone(Character character, int levels, float radius)
+        {
+            if (character == null) return false;
+            if (LevelSerial > Mathf.Max(0, levels)) return false;
+            if (radius <= 0f) return false;
+
+            // 优先使用原版「当前关卡山顶篝火」：MapHandler.CurrentCampfire 就是点亮后前往下一关的那个篝火，
+            // 属于**当前场景**的常驻对象，跨关后依然有效（与潘多拉大乱斗的传送目标同一判定）。
+            //
+            // 不能用 _currentCampfire 作为主判据：它由 Campfire.Light_Rpc 补丁记录，
+            // 记录的是「上一关被点亮、随后随场景卸载而销毁」的篝火；进入下一关后该引用已失效，
+            // 导致篝火豁免在换关后永远不生效（实测问题）。
+            Campfire campfire = ResolveCurrentCampfire();
+            if (campfire == null) campfire = _currentCampfire;
+            if (campfire == null) return false;
+
+            try
+            {
+                return Vector3.Distance(character.Center, campfire.transform.position) <= radius;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 取「当前关卡山顶篝火」，带 1 秒缓存：
+        /// <c>MapHandler.CurrentCampfire</c> 内部会做一次层级查找，不能每帧调用；
+        /// 关卡切换后最多 1 秒内自动刷新到新场景的篝火。
+        /// </summary>
+        private Campfire ResolveCurrentCampfire()
+        {
+            float now = Time.time;
+            if (_campfireCache != null && now < _campfireCacheUntil) return _campfireCache;
+
+            try
+            {
+                _campfireCache = Singleton<MapHandler>.Instance != null ? MapHandler.CurrentCampfire : null;
+            }
+            catch
+            {
+                _campfireCache = null;
+            }
+            _campfireCacheUntil = now + 1f;
+            return _campfireCache;
+        }
+
+        /// <summary>独狼·【独行长路】的篝火豁免判定：前 N 关且距当前关卡篝火 M 米内 → 整条不生效。</summary>
+        private bool IsInLoneWolfCampfireSafeZone(Character wolf)
+        {
+            return IsInCampfireSafeZone(wolf,
+                ModConfig.LoneWolf.CampfireSafeLevels.Value,
+                ModConfig.LoneWolf.CampfireSafeRadius.Value);
+        }
+
+        /// <summary>由 <c>Campfire.Light_Rpc</c> 补丁记录当前关卡篝火。</summary>
+        public void SetCurrentCampfire(Campfire campfire)
+        {
+            if (campfire != null) _currentCampfire = campfire;
         }
 
         /// <summary>
@@ -3588,6 +4191,150 @@ namespace RollOfTheScout
                 }
                 if (ok > 0)
                     Plugin.Log.LogInfo($"[RollOfTheScout] 开炮：{Nick(gunner)} 定时获得 {ok} 个童子军大炮 {ItemNames.ScoutCannonItem}。");
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // 炮手·火力
+        // ---------------------------------------------------------------
+
+        /// <summary>
+        /// 【火力】入口：由 <c>Patches.GunnerCannonPatch</c> 挂在原版
+        /// <c>ScoutCannon.RPCA_LaunchTarget(int targetID)</c> 的 Postfix 上调用。
+        ///
+        /// 该 RPC 由「炮的所有者」以 <c>RpcTarget.All</c> 广播（见原版 <c>ScoutCannon.LaunchPlayers</c>），
+        /// 因此无论炮是谁放的，主机都必然能收到 —— 满足「只装主机」的方案 B。
+        ///
+        /// 判定口径（已与需求方确认）：
+        /// · 距离基准是「被发射者 ↔ 炮手」，而不是「炮 ↔ 炮手」；
+        /// · 多名炮手同时在半径内时，同一名被发射玩家只结算**一份**（加速 + 气球不会叠加）；
+        /// · 炮手自己也可以被自己的大炮发射，此时距离为 0，同样生效。
+        ///
+        /// 性能：本方法只在「真的有人被大炮发射」时执行一次（大炮每 3 秒才点火一轮），
+        /// 内部最多遍历一次在场角色列表，可忽略不计。
+        /// </summary>
+        public void OnCannonLaunched(int targetViewId)
+        {
+            if (!_inRun) return;
+            if (!PhotonNetwork.IsMasterClient) return;
+            if (!ModConfig.General.Enabled.Value) return;
+
+            float radius = ModConfig.Gunner.FireRadius.Value;
+            if (radius <= 0f) return;
+            if (!_ledger.HasClassInRoom(ClassType.Gunner)) return;
+
+            var view = PhotonNetwork.GetPhotonView(targetViewId);
+            if (view == null) return;
+            var target = view.GetComponent<Character>();
+            if (target == null) return;
+
+            bool inRange = false;
+            foreach (var gunner in Character.AllCharacters)
+            {
+                if (gunner == null) continue;
+                if (_ledger.GetClass(gunner) != ClassType.Gunner) continue;
+                if (IsDead(gunner)) continue;
+                if (Vector3.Distance(gunner.Center, target.Center) > radius) continue;
+                inRange = true;
+                break;   // 多名炮手同时覆盖时只结算一份
+            }
+            if (!inRange) return;
+
+            // 加速：走「临时物品喂食」通道（主机无法直接给远端加 FasterBoi），
+            // 结束后由 UpdateSprintWatches 清除对应困倦（与能量饮料 +25 困倦同量）。
+            float drowsy = ModConfig.Gunner.FireSprintClearDrowsy.Value;
+            GrantSprint(target, "火力", drowsy > 0f, drowsy);
+
+            int balloons = ModConfig.Gunner.FireBalloonCount.Value;
+            if (balloons > 0)
+                TieTimedBalloons(target, balloons, ModConfig.Gunner.FireBalloonLifetimeSeconds.Value, "火力");
+        }
+
+        /// <summary>
+        /// 【火力】给目标绑上若干只「限时气球」。
+        ///
+        /// 之所以不直接复用 <see cref="TieBalloons"/>：原版 <c>CharacterBalloons.TieNewBalloon</c> 返回 void，
+        /// 拿不到生成的 <c>TiedBalloon</c> 引用，也就无法在到期时主动销毁。这里改为自行
+        /// <c>PhotonNetwork.Instantiate("TiedBalloon") + Init</c>（与原版实现完全一致），从而持有引用。
+        ///
+        /// 原版气球自身会在 <c>TiedBalloon.popTime</c>（默认 10 秒）后自爆；
+        /// 配置更短时由 <see cref="UpdateTimedBalloons"/> 提前销毁，配置更长时同步延长该自爆时间。
+        /// </summary>
+        private void TieTimedBalloons(Character character, int count, float lifetimeSeconds, string reason)
+        {
+            if (character == null || character.refs == null || character.refs.balloons == null) return;
+            if (count <= 0) return;
+
+            var balloons = character.refs.balloons;
+            var colors = balloons.balloonColors;
+            int palette = (colors != null && colors.Length > 0) ? colors.Length : 5;
+            Vector3 center = character.Center;
+            float lifetime = Mathf.Max(0.1f, lifetimeSeconds);
+            int tied = 0;
+
+            for (int i = 0; i < count; i++)
+            {
+                var go = PhotonNetwork.Instantiate("TiedBalloon", center, Quaternion.identity, 0);
+                if (go == null) break;
+
+                var balloon = go.GetComponent<TiedBalloon>();
+                if (balloon == null)
+                {
+                    PhotonNetwork.Destroy(go);
+                    continue;
+                }
+
+                // 颜色下标必须在色板长度内：TiedBalloon.InitRoutine 会直接 balloonColors[colorID]。
+                if (lifetimeSeconds > 0f) balloon.popTime = Mathf.Max(balloon.popTime, lifetime);
+                balloon.Init(balloons, center.y, UnityEngine.Random.Range(0, palette));
+                tied++;
+
+                if (lifetimeSeconds > 0f)
+                {
+                    _timedBalloons.Add(new TimedBalloon
+                    {
+                        Balloon = balloon,
+                        DestroyAt = Time.time + lifetime,
+                        Reason = reason,
+                    });
+                }
+            }
+
+            if (tied > 0)
+            {
+                Plugin.Log.LogInfo(lifetimeSeconds > 0f
+                    ? $"[RollOfTheScout] {reason}：{Nick(character)} 身上绑了 {tied} 只气球（{lifetime:0.#} 秒后清除）。"
+                    : $"[RollOfTheScout] {reason}：{Nick(character)} 身上绑了 {tied} 只气球（交给原版自爆）。");
+            }
+        }
+
+        /// <summary>
+        /// 【火力】气球的到期清除（每帧由 TickTimers 调用）。
+        /// 常态下列表为空、直接返回，零分配零遍历。
+        /// </summary>
+        private void UpdateTimedBalloons()
+        {
+            if (_timedBalloons.Count == 0) return;
+
+            float now = Time.time;
+            for (int i = _timedBalloons.Count - 1; i >= 0; i--)
+            {
+                var rec = _timedBalloons[i];
+                // Unity 对象被销毁后「== null」为真：气球被原版提前自爆 / 场景切换时直接丢弃记录
+                if (rec.Balloon == null)
+                {
+                    _timedBalloons.RemoveAt(i);
+                    continue;
+                }
+                if (now < rec.DestroyAt) continue;
+
+                // 气球由主机 Instantiate，所有权在主机，可直接走 PhotonNetwork.Destroy 广播销毁；
+                // 销毁时 TiedBalloon.OnDestroy → RemoveBalloon 会自动播放爆裂粒子并从角色身上摘除。
+                if (rec.Balloon.photonView != null && rec.Balloon.photonView.IsMine)
+                {
+                    PhotonNetwork.Destroy(rec.Balloon.gameObject);
+                }
+                _timedBalloons.RemoveAt(i);
             }
         }
 
@@ -4030,6 +4777,30 @@ namespace RollOfTheScout
             if (petrify > 0f)
                 HostApi.ApplyStatus(character, CharacterAfflictions.STATUSTYPE.Petrify, petrify);
 
+            // ---- v1.2.0：【精致】层数 +1（整局累计、封顶）与「每 N 瓶一次无限体力」（每关一次）----
+            if (!string.IsNullOrEmpty(id))
+            {
+                int cap = Mathf.Max(1, ModConfig.Narcissist.RefinedStackCap.Value);
+                _narcissistRefinedStacks.TryGetValue(id, out int stacks);
+                if (stacks < cap)
+                {
+                    stacks++;
+                    _narcissistRefinedStacks[id] = stacks;
+                }
+
+                int every = Mathf.Max(1, ModConfig.Narcissist.RefinedInfiniteEveryBottles.Value);
+                _narcissistBottlesThisLevel.TryGetValue(id, out int bottles);
+                bottles++;
+                _narcissistBottlesThisLevel[id] = bottles;
+
+                if (bottles % every == 0 && _narcissistInfiniteDoneThisLevel.Add(id))
+                {
+                    GrantInfiniteStamina(character, "精致·三瓶");
+                    Plugin.Log.LogInfo(
+                        $"[RollOfTheScout] 精致：{Nick(character)} 本关已用完 {bottles} 瓶防晒，获得一次无限体力（本关仅一次）。");
+                }
+            }
+
             Plugin.Log.LogInfo(
                 $"[RollOfTheScout] 精致/化学中毒：{Nick(character)} 用完 1 瓶防晒喷雾，额外体力+{stamina * 100f:0.#}、石化+{petrify * 100f:0.#}");
         }
@@ -4081,8 +4852,117 @@ namespace RollOfTheScout
             }
 
             HostApi.BoostExtraStamina(character, stamina);
+
+            // v1.2.0：同时喂一个「暖宝宝」，让玩家获得原版的温暖效果（与额外体力共享同一冷却判定）
+            string warm = ModConfig.Narcissist.RefinedWarmItem.Value;
+            if (!string.IsNullOrEmpty(warm))
+                FeedTransientItem(character, warm, "精致·温暖");
+
             Plugin.Log.LogInfo(
-                $"[RollOfTheScout] 精致：{Nick(character)} 获得防晒状态，额外体力+{stamina * 100f:0.#}");
+                $"[RollOfTheScout] 精致：{Nick(character)} 获得防晒状态，额外体力+{stamina * 100f:0.#}" +
+                (string.IsNullOrEmpty(warm) ? "" : $"、获得温暖（{warm}）"));
+        }
+
+        /// <summary>
+        /// 自恋狂·【医美】（v1.2.0）：食用特定物品后延迟发放增益。
+        /// 延迟是为了避开原版「食用熟食的额外体力」同帧结算，避免额外体力撞上限被丢弃。
+        /// </summary>
+        public void OnNarcissistBeautyConsumed(Item item, Character character)
+        {
+            if (!_inRun) return;
+            if (item == null || character == null) return;
+            if (_ledger.GetClass(character) != ClassType.Narcissist) return;
+
+            string name = PrefabNameOf(item);
+            if (string.IsNullOrEmpty(name)) return;
+
+            float stamina = 0f;
+            int petrifyReduce = 0;
+            bool aloe = false;
+
+            if (string.Equals(name, ItemNames.MedicinalRoot, System.StringComparison.OrdinalIgnoreCase))
+            {
+                stamina = ModConfig.Narcissist.BeautyRootStamina.Value;
+                petrifyReduce = Mathf.Max(0, ModConfig.Narcissist.BeautyRootPetrify.Value);
+            }
+            else if (string.Equals(name, "AloeVera", System.StringComparison.OrdinalIgnoreCase))
+            {
+                aloe = true;
+            }
+            else if (string.Equals(name, ModConfig.Narcissist.BeautyCoconutItem.Value, System.StringComparison.OrdinalIgnoreCase))
+            {
+                stamina = ModConfig.Narcissist.BeautyCoconutStamina.Value;
+            }
+            else if (string.Equals(name, ItemNames.CureAll, System.StringComparison.OrdinalIgnoreCase))
+            {
+                stamina = ModConfig.Narcissist.BeautyCureAllStamina.Value;
+                petrifyReduce = Mathf.Max(0, ModConfig.Narcissist.BeautyCureAllPetrify.Value);
+            }
+            else
+            {
+                return;
+            }
+
+            float delay = Mathf.Max(0f, ModConfig.Narcissist.BeautyDelaySeconds.Value);
+            _narcissistPendingBeauty.Add(new NarcissistPendingBeauty
+            {
+                Target = character,
+                At = Time.time + delay,
+                Stamina = stamina,
+                PetrifyReduce = petrifyReduce,
+                AloeSprint = aloe,
+            });
+        }
+
+        /// <summary>【医美】延迟增益的到期结算（每帧调用，队列为空时零开销）。</summary>
+        private void TickNarcissistBeauty()
+        {
+            if (_narcissistPendingBeauty.Count == 0) return;
+
+            for (int i = _narcissistPendingBeauty.Count - 1; i >= 0; i--)
+            {
+                var b = _narcissistPendingBeauty[i];
+                if (b == null || b.Target == null || Time.time < b.At) continue;
+
+                if (b.AloeSprint)
+                {
+                    GrantSprint(b.Target, "医美·芦荟", true, ModConfig.Narcissist.BeautyAloeSprintDrowsy.Value);
+                }
+                if (b.Stamina != 0f) HostApi.BoostExtraStamina(b.Target, b.Stamina);
+                if (b.PetrifyReduce > 0)
+                    HostApi.SetPetrify(b.Target, Mathf.Clamp(HostApi.GetPetrify(b.Target) - b.PetrifyReduce, 0, 100));
+
+                _narcissistPendingBeauty.RemoveAt(i);
+            }
+        }
+
+        /// <summary>自恋狂·【完美妆容】（v1.2.0）：每「完美妆容-检测间隔」秒检查【精致】层数。</summary>
+        private void TickNarcissistMakeup(List<Character> characters, float dt)
+        {
+            if (!_ledger.HasClassInRoom(ClassType.Narcissist)) return;
+
+            float interval = ModConfig.Narcissist.MakeupIntervalSeconds.Value;
+            int need = Mathf.Max(1, ModConfig.Narcissist.MakeupStackThreshold.Value);
+            if (interval <= 0f) return;
+
+            _narcissistMakeupTimer += dt;
+            if (_narcissistMakeupTimer < interval) return;
+            _narcissistMakeupTimer = 0f;
+
+            foreach (var n in characters)
+            {
+                if (_ledger.GetClass(n) != ClassType.Narcissist) continue;
+                if (IsTrueDead(n)) continue;
+
+                string id = _ledger.IdOf(n);
+                if (string.IsNullOrEmpty(id)) continue;
+                if (!_narcissistRefinedStacks.TryGetValue(id, out int stacks) || stacks < need) continue;
+
+                GrantSprint(n, "完美妆容", true);
+                ModeGrantInvincible(n, "完美妆容");
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 完美妆容：{Nick(n)} 精致层数 {stacks}/{need}，获得一次加速与无敌。");
+            }
         }
 
         /// <summary>
@@ -4195,9 +5075,17 @@ namespace RollOfTheScout
                             clearAmount: ModConfig.Firefighter.RescueSprintDrowsyClearAmount.Value);
                         float extra = ModConfig.Firefighter.RescueExtraStamina.Value;
                         if (extra != 0f) HostApi.BoostExtraStamina(firefighter, extra);
+
+                        // v1.2.0：额外 -石化 与 再获得一次无敌
+                        int petrifyReduce = Mathf.Max(0, ModConfig.Firefighter.RescuePetrifyReduce.Value);
+                        if (petrifyReduce > 0)
+                            HostApi.SetPetrify(firefighter, Mathf.Clamp(HostApi.GetPetrify(firefighter) - petrifyReduce, 0, 100));
+                        ModeGrantInvincible(firefighter, "火线救援");
+
                         (done ??= new List<string>()).Add(id);
                         Plugin.Log.LogInfo(
-                            $"[RollOfTheScout] 火线救援：{Nick(firefighter)} 背起昏迷的 {Nick(carried)}，获得一次加速与额外体力+{extra * 100f:0.#}。");
+                            $"[RollOfTheScout] 火线救援：{Nick(firefighter)} 背起昏迷的 {Nick(carried)}，" +
+                            $"获得一次加速、额外体力+{extra * 100f:0.#}、石化-{petrifyReduce}、再一次无敌。");
                         continue;
                     }
 
@@ -4241,29 +5129,58 @@ namespace RollOfTheScout
             var carried = firefighter.data.carriedPlayer;
             if (carried == null) return;
 
-            float amount = ModConfig.Firefighter.WarmHealInjury.Value;
+            float amount = ModConfig.Firefighter.WarmHealDebuff.Value;
             if (amount <= 0f) return;
 
-            int n = 0;
+            // v1.2.0：只作用于「被背着的玩家」，且由「仅减损伤」改为削减 8 项负面
+            if (IsTrueDead(carried)) return;
+            ReduceEightDebuffs(carried, amount);
+            Plugin.Log.LogInfo(
+                $"[RollOfTheScout] 温暖臂膀：{Nick(firefighter)} 背起 {Nick(carried)}，为其各项负面 -{amount * 100f:0.#}。");
+        }
 
-            // 自身
-            if (!IsTrueDead(firefighter))
-            {
-                HostApi.ApplyStatus(firefighter, CharacterAfflictions.STATUSTYPE.Injury, -amount);
-                n++;
-            }
+        /// <summary>通用 8 项可远端削减的负面（不含饥饿 / 诅咒 / 石化；荆棘与箭受引擎限制不可下发）。</summary>
+        private static readonly CharacterAfflictions.STATUSTYPE[] EightDebuffTypes =
+        {
+            CharacterAfflictions.STATUSTYPE.Injury,
+            CharacterAfflictions.STATUSTYPE.Poison,
+            CharacterAfflictions.STATUSTYPE.Spores,
+            CharacterAfflictions.STATUSTYPE.Cold,
+            CharacterAfflictions.STATUSTYPE.Hot,
+            CharacterAfflictions.STATUSTYPE.Drowsy,
+            CharacterAfflictions.STATUSTYPE.Web,
+            CharacterAfflictions.STATUSTYPE.FlyTrap,
+        };
 
-            // 被背着的玩家（昏迷中的队友）
-            if (!IsTrueDead(carried))
-            {
-                HostApi.ApplyStatus(carried, CharacterAfflictions.STATUSTYPE.Injury, -amount);
-                n++;
-            }
+        /// <summary>对目标削减 8 项负面（合并为 4 条成对 RPC）。</summary>
+        private static void ReduceEightDebuffs(Character target, float amount)
+        {
+            if (target == null || amount <= 0f) return;
+            var t = EightDebuffTypes;
+            HostApi.ApplyStatusPair(target, t[0], -amount, t[1], -amount);
+            HostApi.ApplyStatusPair(target, t[2], -amount, t[3], -amount);
+            HostApi.ApplyStatusPair(target, t[4], -amount, t[5], -amount);
+            HostApi.ApplyStatusPair(target, t[6], -amount, t[7], -amount);
+        }
 
-            if (n > 0)
+        /// <summary>救火队员·【精壮体魄】：每「精壮体魄-间隔」秒为自身削减 8 项负面。</summary>
+        private void TickFirefighterSturdy(List<Character> characters, float dt)
+        {
+            if (!_ledger.HasClassInRoom(ClassType.Firefighter)) return;
+
+            float interval = ModConfig.Firefighter.SturdyIntervalSeconds.Value;
+            float amount = ModConfig.Firefighter.SturdyDebuffReduce.Value;
+            if (interval <= 0f || amount <= 0f) return;
+
+            _firefighterSturdyTimer += dt;
+            if (_firefighterSturdyTimer < interval) return;
+            _firefighterSturdyTimer = 0f;
+
+            foreach (var ff in characters)
             {
-                Plugin.Log.LogInfo(
-                    $"[RollOfTheScout] 温暖臂膀：{Nick(firefighter)} 背起 {Nick(carried)}，为 {n} 人各 -{amount * 100f:0.#} 损伤。");
+                if (_ledger.GetClass(ff) != ClassType.Firefighter) continue;
+                if (IsTrueDead(ff)) continue;
+                ReduceEightDebuffs(ff, amount);
             }
         }
 
@@ -5185,13 +6102,32 @@ namespace RollOfTheScout
             // ③ 播放原版踢击音效（纯音效、无任何玩法副作用），在踢人者位置
             character.photonView.RPC("RPCA_KickImpact", RpcTarget.All, character.Center);
 
-            if (victim != null)
+            if (victim != null && IsDownedPacifistTarget(victim))
+            {
+                // 【和平！】① 踢中「昏迷倒地」的玩家：替代击倒，改为削减其负面状态
+                float heal = Mathf.Max(0f, ModConfig.Pacifist.DownedHealAmount.Value);
+                if (heal > 0f)
+                {
+                    HostApi.ApplyStatusPair(victim, CharacterAfflictions.STATUSTYPE.Injury, -heal,
+                        CharacterAfflictions.STATUSTYPE.Poison, -heal);
+                    HostApi.ApplyStatusPair(victim, CharacterAfflictions.STATUSTYPE.Spores, -heal,
+                        CharacterAfflictions.STATUSTYPE.Cold, -heal);
+                    HostApi.ApplyStatusPair(victim, CharacterAfflictions.STATUSTYPE.Hot, -heal,
+                        CharacterAfflictions.STATUSTYPE.Drowsy, -heal);
+                    HostApi.ApplyStatusPair(victim, CharacterAfflictions.STATUSTYPE.Web, -heal,
+                        CharacterAfflictions.STATUSTYPE.FlyTrap, -heal);
+                }
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 和平！：{Nick(character)} 踢中昏迷的 {Nick(victim)}，其各项负面 -{heal * 100f:0.#}（不击倒）。");
+            }
+            else if (victim != null)
             {
                 // 踢中：让被踢者进入与原版踢击等价的倒地状态
                 float ragdoll = Mathf.Max(0f, ModConfig.Pacifist.KickRagdollSeconds.Value);
                 if (ragdoll > 0f)
                     victim.photonView.RPC("RPCA_Fall", RpcTarget.All, ragdoll, 0f);
                 AwardPacifistHit(character);
+                TrackPacifistStreak(character, victim);
                 Plugin.Log.LogInfo(
                     $"[RollOfTheScout] 和平？：{Nick(character)} 右键踢人（已取消拉人），踢中 {Nick(victim)}。");
             }
@@ -5230,7 +6166,8 @@ namespace RollOfTheScout
             foreach (var c in HostApi.GetCharactersInRadius(pacifist.Center, distance))
             {
                 if (c == null || c == pacifist) continue;
-                if (IsDead(c)) continue;
+                // v1.2.0：不再跳过「昏迷倒地」者（【和平！】需要踢中倒地者治疗），只排除真正死亡的玩家
+                if (IsTrueDead(c)) continue;
 
                 Vector3 to = c.Center - pacifist.Center;
                 to.y = 0f;
@@ -5244,6 +6181,161 @@ namespace RollOfTheScout
                 }
             }
             return best;
+        }
+
+        /// <summary>【和平！】判定：目标是否为「昏迷倒地」但未真正死亡。</summary>
+        private static bool IsDownedPacifistTarget(Character c)
+        {
+            return c != null && c.data != null && c.data.fullyPassedOut && !c.data.dead;
+        }
+
+        /// <summary>
+        /// 【和平！】② 连击：连续踢中**同一名非昏迷玩家**达到配置次数时，延迟 N 秒给对方一次加速。
+        /// 「连续」= 中间没有踢中其他玩家，且两次间隔不超过「连击窗口」；触发后计数清零。
+        /// </summary>
+        private void TrackPacifistStreak(Character pacifist, Character victim)
+        {
+            string pid = _ledger.IdOf(pacifist);
+            string vid = _ledger.IdOf(victim);
+            if (string.IsNullOrEmpty(pid) || string.IsNullOrEmpty(vid)) return;
+
+            int need = Mathf.Max(1, ModConfig.Pacifist.StreakCount.Value);
+            float window = Mathf.Max(0f, ModConfig.Pacifist.StreakWindow.Value);
+
+            if (!_pacifistStreak.TryGetValue(pid, out var st))
+            {
+                st = new PacifistStreakState();
+                _pacifistStreak[pid] = st;
+            }
+
+            bool continued = st.VictimId == vid && (Time.time - st.LastHitAt) <= window;
+            st.VictimId = vid;
+            st.LastHitAt = Time.time;
+            st.Count = continued ? st.Count + 1 : 1;
+
+            if (st.Count < need) return;
+
+            st.Count = 0;
+            st.VictimId = null;
+            float delay = Mathf.Max(0f, ModConfig.Pacifist.StreakSprintDelay.Value);
+            _pacifistPendingSprints.Add(new PacifistPendingSprint { Target = victim, At = Time.time + delay });
+            Plugin.Log.LogInfo(
+                $"[RollOfTheScout] 和平！：{Nick(pacifist)} 连续踢中 {Nick(victim)} {need} 次，{delay:0.#} 秒后使其获得一次加速。");
+        }
+
+        /// <summary>【和平！】延迟加速的到期结算（每帧由 TickTimers 调用，仅在有待办时才遍历）。</summary>
+        private void TickPacifistStreak()
+        {
+            if (_pacifistPendingSprints.Count == 0) return;
+
+            for (int i = _pacifistPendingSprints.Count - 1; i >= 0; i--)
+            {
+                var p = _pacifistPendingSprints[i];
+                if (p == null || p.Target == null || Time.time < p.At) continue;
+                GrantSprint(p.Target, "和平！·三连踢", false);
+                _pacifistPendingSprints.RemoveAt(i);
+            }
+        }
+
+        /// <summary>
+        /// 仓鼠·【清仓止损】：检测「单次受伤增量 ≥ 阈值」，命中且冷却就绪时消耗背包内 1 个物品并完全抵消本次增量。
+        /// 采样间隔即状态轮询间隔（默认 0.5s），因此两次轮询之间合并的多段伤害会被当作一次判定。
+        /// </summary>
+        private void TickHamsterCleanse(List<Character> characters)
+        {
+            if (!_ledger.HasClassInRoom(ClassType.Hamster)) return;
+
+            float threshold = Mathf.Clamp01(ModConfig.Hamster.CleanseInjuryThreshold.Value);
+            float cooldown = Mathf.Max(0f, ModConfig.Hamster.CleanseCooldown.Value);
+            bool preferFood = ModConfig.Hamster.CleansePreferFood.Value;
+
+            foreach (var h in characters)
+            {
+                if (_ledger.GetClass(h) != ClassType.Hamster) continue;
+
+                string id = _ledger.IdOf(h);
+                if (string.IsNullOrEmpty(id)) continue;
+
+                float cur = HostApi.GetStatus(h, CharacterAfflictions.STATUSTYPE.Injury);
+                if (!_hamsterLastInjury.TryGetValue(id, out float last))
+                {
+                    _hamsterLastInjury[id] = cur;
+                    continue;
+                }
+
+                float delta = cur - last;
+                _hamsterLastInjury[id] = cur;
+
+                if (delta < threshold || delta <= 0f) continue;
+                if (_hamsterCleanseCooldownUntil.TryGetValue(id, out float until) && Time.time < until) continue;
+                if (IsTrueDead(h)) continue;
+
+                if (HostApi.GetStatus(h, CharacterAfflictions.STATUSTYPE.Injury) < threshold) continue;
+
+                if (!TryConsumeHamsterBackpackItem(h, preferFood, out string consumed)) continue;
+
+                HostApi.ApplyStatus(h, CharacterAfflictions.STATUSTYPE.Injury, -delta);
+                if (cooldown > 0f) _hamsterCleanseCooldownUntil[id] = Time.time + cooldown;
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 清仓止损：{Nick(h)} 受到 {delta * 100f:0.#} 点损伤，消耗背包中的 {consumed} 并抵消本次损伤。");
+            }
+        }
+
+        /// <summary>
+        /// 从已装备背包（含滑稽背包）中取 1 个物品：优先食物类，否则取背包内第一个非空槽。
+        /// ⚠ 背包数据由角色拥有者权威同步，主机写入后需向拥有者补发 `SetItemInstanceDataRPC`；
+        /// 该路径**未经实机验证**，若出现背包内物品残留 / 复制请优先回退此效果。
+        /// </summary>
+        private bool TryConsumeHamsterBackpackItem(Character hamster, bool preferFood, out string consumed)
+        {
+            consumed = null;
+            try
+            {
+                var backpackSlot = hamster != null && hamster.player != null ? hamster.player.backpackSlot : null;
+                if (backpackSlot == null || backpackSlot.IsEmpty() || backpackSlot.data == null) return false;
+
+                if (!backpackSlot.data.TryGetDataEntry<BackpackData>(DataEntryKey.BackpackData, out var data) || data == null)
+                    return false;
+
+                int pick = -1;
+                if (preferFood)
+                {
+                    for (int i = 0; i < data.itemSlots.Length; i++)
+                    {
+                        var s = data.itemSlots[i];
+                        if (s == null || s.IsEmpty() || s.prefab == null) continue;
+                        if (IsEdibleItem(s.prefab)) { pick = i; break; }
+                    }
+                }
+                if (pick < 0)
+                {
+                    for (int i = 0; i < data.itemSlots.Length; i++)
+                    {
+                        var s = data.itemSlots[i];
+                        if (s == null || s.IsEmpty() || s.prefab == null) continue;
+                        pick = i;
+                        break;
+                    }
+                }
+                if (pick < 0) return false;
+
+                var slot = data.itemSlots[pick];
+                consumed = PrefabNameOf(slot.prefab);
+
+                // 清空该槽并把背包数据推给所有客户端（背包数据的权威端是拥有者，此处由主机代为推送）
+                slot.SetItem(null, null);
+                var reference = BackpackReference.GetFromEquippedBackpack(hamster);
+                var view = reference.view;
+                if (view != null)
+                    view.RPC("SetItemInstanceDataRPC", RpcTarget.All, backpackSlot.data);
+
+                return true;
+            }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning($"[RollOfTheScout] 清仓止损·读取背包异常：{e.Message}");
+                return false;
+            }
         }
 
         private void AwardPacifistHit(Character pacifist)
@@ -6908,8 +8000,10 @@ namespace RollOfTheScout
                     {
                         if (anyDoctor) ApplyEmpathy();
                         if (anyNecromancer) ApplyNecromancerDeath();
-                        if (anyFirefighter) ApplyFirefighterDuty(wasSkeleton || skeletonNow);
+                        if (anyFirefighter) ApplyFirefighterDuty(actor, wasSkeleton || skeletonNow);
                         if (anyMilesSoul) ApplyMilesDeath();
+                        // 自恋狂·【精致】：死亡使层数清零（默认 -999 等效）
+                        if (_ledger.GetClass(character) == ClassType.Narcissist) _narcissistRefinedStacks[actor] = 0;
                         // 区·！？区区？！：真正死亡时在尸体处生成一只烤熟的早起虫儿
                         if (_ledger.GetClass(character) == ClassType.Qu) SpawnQuCookedWorm(character);
                         // 混乱末影人·末影：真正死亡时在尸体处生成一个曲迁菇
@@ -7026,12 +8120,18 @@ namespace RollOfTheScout
             //
             // 骷髅判定用「上一轮轮询的骷髅形态 或 本轮值」：骷髅玩家死亡时其客户端会同时广播
             // dead = true 与 isSkeleton = false，主机这一轮往往已经读不到 true 了（见 _wasSkeleton 说明）。
-            void ApplyFirefighterDuty(bool wasSkeleton)
+            void ApplyFirefighterDuty(string deadActor, bool wasSkeleton)
             {
                 if (wasSkeleton) return;   // 只计人类玩家；骷髅玩家死亡不触发
 
+                // v1.2.0：本局内每名玩家的「首次死亡」不触发（按人头各自豁免）
+                if (string.IsNullOrEmpty(deadActor)) return;
+                if (_dutyFirstDeathSeen.Add(deadActor)) return;
+
                 float petrify = ModConfig.Firefighter.DutyPetrify.Value;
-                if (petrify <= 0f) return;
+                float drowsyInstead = ModConfig.Firefighter.DutyDrowsyInstead.Value;
+                float threshold = Mathf.Clamp01(ModConfig.Firefighter.DutyDrowsyPetrifyThreshold.Value);
+                if (petrify <= 0f && drowsyInstead <= 0f) return;
 
                 float cooldown = ModConfig.Firefighter.DutyCooldownSeconds.Value;
 
@@ -7047,6 +8147,17 @@ namespace RollOfTheScout
                         continue;
                     if (cooldown > 0f) _dutyCooldownUntil[id] = Time.time + cooldown;
 
+                    // v1.2.0：自身石化 ≥ 阈值时，本次惩罚改为 +困倦（不再加石化）
+                    int current = HostApi.GetPetrify(ff);
+                    if (drowsyInstead > 0f && current >= Mathf.RoundToInt(threshold * 100f))
+                    {
+                        HostApi.ApplyStatus(ff, CharacterAfflictions.STATUSTYPE.Drowsy, drowsyInstead);
+                        Plugin.Log.LogInfo(
+                            $"[RollOfTheScout] 尽职尽责：{Nick(ff)} 石化 {current} ≥ 阈值，因人类玩家死亡 困倦+{drowsyInstead * 100f:0.#}");
+                        continue;
+                    }
+
+                    if (petrify <= 0f) continue;
                     HostApi.ApplyStatus(ff, CharacterAfflictions.STATUSTYPE.Petrify, petrify);
                     Plugin.Log.LogInfo(
                         $"[RollOfTheScout] 尽职尽责：{Nick(ff)} 因有人类玩家死亡 石化+{petrify * 100f:0.#}");
@@ -8607,6 +9718,9 @@ namespace RollOfTheScout
                 }
             }
 
+            // ---- 救火队员·精壮体魄：每「精壮体魄-间隔」秒为自身削减 8 项负面 ----
+            TickFirefighterSturdy(characters, dt);
+
             // ---- 救火队员·火线救援：检测「有玩家进入昏迷（倒地，非死亡）」，为救火队员安排延迟救援 ----
             PollDownedTransitions(characters);
 
@@ -8619,6 +9733,9 @@ namespace RollOfTheScout
             // ---- 炮手·开炮：每「大炮间隔」秒发放一次童子军大炮 ----
             TickGunnerCannon(characters);
 
+            // ---- 炮手·火力：清理到期的限时气球（常态列表为空，零开销）----
+            UpdateTimedBalloons();
+
             // ---- 乐队成员：乐器扫描 / 演奏持续 / 乐队共鸣 ----
             TickBand(characters);
 
@@ -8627,6 +9744,11 @@ namespace RollOfTheScout
 
             // ---- 榔王：精品大果（发放荔莓）/ 上瘾（超时叠加困倦）----
             TickLangwang(characters);
+            TickAssassin(characters);
+            TickPacifistStreak();
+            TickHamsterCleanse(characters);
+            TickNarcissistBeauty();
+            TickNarcissistMakeup(characters, dt);
 
             // ---- 程序员：BUG（随机昆虫）/ 熬夜（夜晚加速）/ 开挂（削状态 + 复制职业效果）----
             TickProgrammer(characters);
@@ -9525,6 +10647,10 @@ namespace RollOfTheScout
             string name = PrefabNameOf(item);
             if (string.IsNullOrEmpty(name)) return AlchemistPickupResult.Keep;
 
+            // 只认「拾取」动作：从背包 / 滑稽背包取出物品时，原版同样会走 RequestPickup，
+            // 但该物品的 itemState 是 InBackpack。这里直接放行，避免取出物品也触发等价交换 / 能量汲取。
+            if (item.itemState == ItemState.InBackpack) return AlchemistPickupResult.Keep;
+
             var state = GetOrCreateAlchemistState(id);
 
             // 拾取落点与原版一致：物品栏有空位，或全满但主手临时槽为空（且未在攀爬）。
@@ -9794,6 +10920,11 @@ namespace RollOfTheScout
             {
                 var slot = inventory.itemSlots[i];
                 if (slot == null || slot.IsEmpty()) continue;
+
+                // 挑战者的黄金抓钩不可被转移（避免破坏挑战者的核心开局物品）。
+                if (string.Equals(PrefabNameOf(slot.prefab), ItemNames.GoldenHook,
+                        System.StringComparison.OrdinalIgnoreCase)) continue;
+
                 seen++;
                 if (UnityEngine.Random.Range(0, seen) == 0) pick = i;
             }
@@ -12519,6 +13650,17 @@ namespace RollOfTheScout
 
             float humanPoison = ModConfig.Necromancer.AuraHumanPoison.Value;
             float skeletonStamina = ModConfig.Necromancer.AuraSkeletonStamina.Value;
+
+            // 篝火豁免：前 N 关内、死灵法师处于当前关卡篝火附近时，
+            // 只关闭「人类玩家中毒」这一段；骷髅玩家的额外体力 / 无敌照常结算。
+            if (humanPoison != 0f
+                && IsInCampfireSafeZone(necromancer,
+                    ModConfig.Necromancer.AuraCampfireSafeLevels.Value,
+                    ModConfig.Necromancer.AuraCampfireSafeRadius.Value))
+            {
+                humanPoison = 0f;
+            }
+
             if (humanPoison == 0f && skeletonStamina == 0f) return;
 
             var targets = HostApi.GetCharactersInRadius(necromancer.Center, radius);
@@ -12653,6 +13795,23 @@ namespace RollOfTheScout
             var owner = character.photonView != null ? character.photonView.Owner : null;
             if (owner == null || owner.ActorNumber <= 0) return;
             ClassDisplayNet.BroadcastTargetedToast(owner.ActorNumber, text);
+        }
+
+        /// <summary>
+        /// 通用「相关玩家 + 房主主机」定向提示：
+        /// · 主机本地始终显示一条（房主自己看得到全部发生了什么）；
+        /// · 再分别向 <paramref name="first"/> / <paramref name="second"/> 的 ActorNumber 发定向提示；
+        ///   `BroadcastTargetedToast` 走 `ReceiverGroup.Others`，因此目标就是房主自己时不会重复显示。
+        /// · <paramref name="second"/> 可为 null（只需通知一名玩家时）。
+        ///
+        /// 文本约定与既有提示一致：**先英文一行、再中文一行**，使用 `\n` 连接，不合并为单行。
+        /// </summary>
+        private void ShowTargetedNotice(Character first, Character second, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            PushLocalToast(text);
+            BroadcastTargetedToastTo(first, text);
+            if (second != null && second != first) BroadcastTargetedToastTo(second, text);
         }
 
         /// <summary>
@@ -13790,7 +14949,7 @@ namespace RollOfTheScout
                 if (other == null) continue;
                 if (_ledger.GetClass(other) == ClassType.Qu) continue;   // 只作用于「除区以外的所有玩家」
                 if (IsDead(other)) continue;
-                if (!HasAliveQuWithin(other, radius)) continue;
+                if (!HasAliveQuWithin(other, radius, true)) continue;
 
                 // 圣人·超然物外（第 85 批扩展）：免疫【区块链】—— 不会被选为目标（既不染孢子也不会被传染转职）
                 if (IsTranscendent(other))
@@ -13830,14 +14989,26 @@ namespace RollOfTheScout
         /// 【区块链】辅助判定：<paramref name="target"/> 的「区块链-作用半径」内是否存在存活的区。
         /// 用于实现「多名区不叠加」——每名非区玩家每轮只结算一次。
         /// </summary>
-        private bool HasAliveQuWithin(Character target, float radius)
+        private bool HasAliveQuWithin(Character target, float radius, bool requireOutsideCampfireSafeZone)
         {
             var near = HostApi.GetCharactersInRadius(target.Center, radius);
             foreach (var nb in near)
             {
                 if (nb == null || nb == target) continue;
                 if (IsDead(nb)) continue;
-                if (_ledger.GetClass(nb) == ClassType.Qu) return true;
+                if (_ledger.GetClass(nb) != ClassType.Qu) continue;
+
+                // 篝火豁免：前 N 关内、该区处于当前关卡篝火附近时，
+                // 不把「它」算作施加孢子的来源；若半径内还有其他不在豁免区的区，仍会正常加孢子。
+                if (requireOutsideCampfireSafeZone
+                    && IsInCampfireSafeZone(nb,
+                        ModConfig.Qu.BlockchainCampfireSafeLevels.Value,
+                        ModConfig.Qu.BlockchainCampfireSafeRadius.Value))
+                {
+                    continue;
+                }
+
+                return true;
             }
             return false;
         }
@@ -14391,6 +15562,10 @@ namespace RollOfTheScout
             if (item == null || character == null) return;
             if (_ledger.GetClass(character) != ClassType.Astronaut) return;
 
+            // 只处理「真正能吃」的物品：使用岩钉 / 防晒喷雾 / 绳索炮等道具不触发（同源 BUG 修复）。
+            // 必须放在去重窗口之前，否则一次道具使用会占掉 0.5 秒窗口，导致紧接着的真食物被漏判。
+            if (!IsEdibleItem(item)) return;
+
             float poison = ModConfig.Astronaut.FoodSafetyPoison.Value;
             if (poison <= 0f) return;
 
@@ -14520,6 +15695,10 @@ namespace RollOfTheScout
         {
             if (!_inRun) return;
             if (item == null || character == null) return;
+
+            // 只处理「真正能吃」的物品：使用岩钉 / 防晒喷雾等道具不应触发【上瘾】/【纤维化】/【没吃的赶紧戒】。
+            // 放在职业判定与去重窗口之前，既省开销，也避免道具使用占掉 0.5 秒去重窗口。
+            if (!IsEdibleItem(item)) return;
 
             ClassType cls = _ledger.GetClass(character);
             string id = _ledger.IdOf(character);
@@ -14945,15 +16124,6 @@ namespace RollOfTheScout
 
             if (!string.IsNullOrEmpty(rec.Item1)) HostApi.RemoveItemsFromInventorySlots(p, rec.Item1);
             if (!string.IsNullOrEmpty(rec.Item2)) HostApi.RemoveItemsFromInventorySlots(p, rec.Item2);
-            if (rec.GroundItems != null)
-            {
-                // 物品栏满时「在脚下生成」的物品：若仍在地面则销毁（已被拾取的情形由上面的「按预制体名从物品栏收回」兜底）
-                foreach (var go in rec.GroundItems)
-                {
-                    if (go != null) PhotonNetwork.Destroy(go);
-                }
-                rec.GroundItems.Clear();
-            }
             if (rec.RemoveBackpack) HostApi.RemoveBackpack(p);
             if (rec.Status1.HasValue) HostApi.ApplyStatus(p, rec.Status1.Value, -rec.Status1Amount);
             if (rec.Status2.HasValue) HostApi.ApplyStatus(p, rec.Status2.Value, -rec.Status2Amount);
@@ -15023,7 +16193,7 @@ namespace RollOfTheScout
                 case ClassType.Cook:           return new[] { "后勤保障" };
                 case ClassType.M:              return new[] { "享受", "耐受" };
                 case ClassType.Savage:         return new[] { "不拿拿", "自然韧性" };
-                case ClassType.Scout:          return new[] { "集体" };
+                case ClassType.Scout:          return new[] { "集体", "行李" };
                 case ClassType.StandardBearer: return new[] { "执旗" };
                 case ClassType.Daihao:         return new[] { "生产", "我们全都是" };
                 case ClassType.Saint:          return new[] { "辟谷养生", "完美主义" };
@@ -15039,6 +16209,10 @@ namespace RollOfTheScout
                 case ClassType.Qu:             return new[] { "好多区", "区块链" };
                 case ClassType.Astronaut:      return new[] { "NASA", "轻飘飘" };
                 case ClassType.Langwang:       return new[] { "精品大果" };
+                // v1.2.0：补齐 1.1.0 万圣节新增职业（此前落到 default → null，即「不作为复制来源」）
+                case ClassType.ChaosEnderman:  return new[] { "传送" };
+                case ClassType.Gargoyle:       return new[] { "破壳", "守护" };
+                case ClassType.Trickster:      return new[] { "发糖" };
                 default:                       return null;   // 潘多拉 / 死灵法师 / 舞王 / 和平主义者 / 独狼 / 程序员：无非负面效果，不作来源
             }
         }
@@ -15089,7 +16263,7 @@ namespace RollOfTheScout
                 // 第 86 批：已装备背包时「不放进已装备背包、也不覆盖它」，改按普通物品发放（空物品栏 → 满则脚下生成）
                 case ClassType.Logistician:
                     rec.Item1 = Random.value < 0.5f ? ItemNames.Backpack : ItemNames.Jetpack;
-                    GiveProgrammerCopyBackpack(p, rec.Item1, "开挂·备战充分");
+                    GiveProgrammerCopyBackpack(p, rec.Item1, "开挂·备战充分", rec);
                     return;
 
                 // 【护理学】：清除自身损伤
@@ -15135,7 +16309,13 @@ namespace RollOfTheScout
                     return;
 
                 // 【集体】：清除自身损伤 + 饥饿
+                // 【行李】（v1.2.0 新增）：滑稽背包 + N 个不重复随机物品
                 case ClassType.Scout:
+                    if (rec.Effect == "行李")
+                    {
+                        GrantProgrammerCopyScoutLuggage(p, rec);
+                        return;
+                    }
                     rec.Status1 = CharacterAfflictions.STATUSTYPE.Injury;
                     rec.Status1Amount = -0.025f;
                     rec.Status2 = CharacterAfflictions.STATUSTYPE.Hunger;
@@ -15214,7 +16394,7 @@ namespace RollOfTheScout
                 // 第 86 批：已装备背包时「不放进已装备背包、也不覆盖它」，改按普通物品发放（空物品栏 → 满则脚下生成）
                 case ClassType.Hamster:
                     rec.Item1 = ItemNames.Backpack;
-                    GiveProgrammerCopyBackpack(p, ItemNames.Backpack, "开挂·我全都要");
+                    GiveProgrammerCopyBackpack(p, ItemNames.Backpack, "开挂·我全都要", rec);
                     return;
 
                 // 【火线救援】：加速（无法远端移除，仅停止续发）
@@ -15294,8 +16474,9 @@ namespace RollOfTheScout
         }
 
         /// <summary>
-        /// 【开挂·复制】发放物品：**优先放入 3 个物品栏空位**；**物品栏已满则在脚下生成**（已生成的物品登记进
-        /// <see cref="ProgrammerCopy.GroundItems"/>，清理时销毁，避免「继承」）。
+        /// 【开挂·复制】发放物品：**优先放入 3 个物品栏空位**；**物品栏已满则在脚下生成**。
+        /// v1.2.0：脚下生成的物品**不再登记回收**（避免按「预制体名 + 附近地面物品」误删玩家自己的同名物品）；
+        /// 已进入物品栏的那份仍按预制体名在清理时收回。
         /// </summary>
         private void GiveProgrammerCopyItem(Character p, string prefabName, string reason)
         {
@@ -15312,13 +16493,68 @@ namespace RollOfTheScout
                 Plugin.Log.LogWarning($"[RollOfTheScout] {reason}：{Nick(p)} 物品栏已满且脚下生成失败，{prefabName} 未能发放。");
                 return;
             }
-            var rec = GetActiveProgrammerCopy(p);
-            if (rec != null)
+            Plugin.Log.LogInfo($"[RollOfTheScout] {reason}：{Nick(p)} 物品栏已满，{prefabName} 已在脚下生成（不回收）。");
+        }
+
+        /// <summary>
+        /// 【开挂·发糖】：把物品发给**别人**（不属于复制者的清理范围，因此不登记回收）。
+        /// 优先放入目标 3 个物品栏空位，已满则在目标脚下生成。返回是否发放成功。
+        /// </summary>
+        private bool GiveProgrammerCopyItemTo(Character target, string prefabName, string reason)
+        {
+            if (target == null || string.IsNullOrEmpty(prefabName)) return false;
+            if (HostApi.GiveItemToInventorySlots(target, prefabName, out _)) return true;
+            return HostApi.SpawnItemAtFeet(target, prefabName) != null;
+        }
+
+        /// <summary>
+        /// 【开挂·行李】：复制童军【行李】——滑稽背包 + N 个不重复随机物品。
+        /// 未装备任何背包 → 直接把「装满物品的滑稽背包」装备到背包槽（清理时清空该背包槽）；
+        /// 已装备背包 → 只把滑稽背包本体按普通物品发放（空物品栏 → 满则脚下生成），不覆盖已有背包。
+        /// </summary>
+        private void GrantProgrammerCopyScoutLuggage(Character p, ProgrammerCopy rec)
+        {
+            string pack = ModConfig.Scout.LuggageBackpack.Value;
+            if (string.IsNullOrEmpty(pack)) return;
+
+            if (HostApi.HasBackpack(p))
             {
-                if (rec.GroundItems == null) rec.GroundItems = new List<GameObject>();
-                rec.GroundItems.Add(go);
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 开挂·行李：{Nick(p)} 已装备背包 → {pack} 按普通物品发放（不覆盖已装备背包）。");
+                GiveProgrammerCopyItem(p, pack, "开挂·行李");
+                return;
             }
-            Plugin.Log.LogInfo($"[RollOfTheScout] {reason}：{Nick(p)} 物品栏已满，{prefabName} 已在脚下生成。");
+
+            int count = Mathf.Clamp(ModConfig.Scout.LuggageItemCount.Value, 0, BackpackData.slots);
+            var items = WeightedPicker.PickUnique(ScoutLuggagePool(), count);
+
+            if (HostApi.EquipBackpack(p, pack, items))
+            {
+                if (rec != null) rec.RemoveBackpack = true;
+                Plugin.Log.LogInfo(
+                    $"[RollOfTheScout] 开挂·行李：{Nick(p)} 已装备 {pack}，内含 {items.Count} 个物品" +
+                    $"（{(items.Count > 0 ? string.Join("、", items) : "空")}）。");
+                return;
+            }
+
+            Plugin.Log.LogWarning($"[RollOfTheScout] 开挂·行李：{Nick(p)} 背包槽未就绪，{pack} 未能装备。");
+        }
+
+        /// <summary>随机取一名「其他」存活玩家（无则返回 null）；用于【开挂·传送】的互换位置。</summary>
+        private static Character PickRandomOtherCharacter(Character self)
+        {
+            if (self == null) return null;
+            List<Character> list = null;
+            foreach (var c in Character.AllCharacters)
+            {
+                if (c == null || c == self) continue;
+                if (c.photonView == null || c.photonView.Owner == null) continue;
+                if (c.data == null || c.data.dead || c.data.fullyPassedOut) continue;
+                if (list == null) list = new List<Character>(4);
+                list.Add(c);
+            }
+            if (list == null || list.Count == 0) return null;
+            return list[Random.Range(0, list.Count)];
         }
 
         /// <summary>
@@ -15326,7 +16562,7 @@ namespace RollOfTheScout
         /// **只有自身未装备任何背包时**才把新背包装备到背包槽（并登记 <see cref="ProgrammerCopy.RemoveBackpack"/> 以便清理）；
         /// **已装备背包时绝不放进已装备背包、也不覆盖它（及其中物品）**，改按普通物品处理（空物品栏 → 满则脚下生成）。
         /// </summary>
-        private void GiveProgrammerCopyBackpack(Character p, string backpackPrefab, string reason)
+        private void GiveProgrammerCopyBackpack(Character p, string backpackPrefab, string reason, ProgrammerCopy rec)
         {
             if (string.IsNullOrEmpty(backpackPrefab)) return;
 
@@ -15340,22 +16576,11 @@ namespace RollOfTheScout
 
             if (HostApi.EquipBackpack(p, backpackPrefab, null))
             {
-                var rec = GetActiveProgrammerCopy(p);
                 if (rec != null) rec.RemoveBackpack = true;   // 仅当「本次确实装备了新背包」才在清理时清空背包槽
                 Plugin.Log.LogInfo($"[RollOfTheScout] {reason}：{Nick(p)} 未装备背包 → 已装备 1 个 {backpackPrefab}（空背包）。");
                 return;
             }
             Plugin.Log.LogWarning($"[RollOfTheScout] {reason}：{Nick(p)} 装备 {backpackPrefab} 失败（背包槽未就绪）。");
-        }
-
-        /// <summary>取该玩家当前生效的【开挂·复制】记录（未生效时返回 null），供发放物品时登记清理信息。</summary>
-        private ProgrammerCopy GetActiveProgrammerCopy(Character p)
-        {
-            if (p == null) return null;
-            string id = _ledger.IdOf(p);
-            if (string.IsNullOrEmpty(id)) return null;
-            _programmerCopies.TryGetValue(id, out var rec);
-            return rec;
         }
 
         // ---------------- 定时型效果的「间隔」与「逐次触发」 ----------------
@@ -15386,6 +16611,10 @@ namespace RollOfTheScout
                 case ClassType.Cook:       return 180f;
                 case ClassType.Mage:       return 180f;
                 case ClassType.Langwang:   return 100f;
+                // v1.2.0：1.1.0 新增职业的定时型效果
+                case ClassType.ChaosEnderman: return 30f;                                  // 传送
+                case ClassType.Gargoyle:   return effect == "破壳" ? 20f : 60f;             // 破壳 / 守护
+                case ClassType.Trickster:  return 123f;                                    // 发糖
                 default:                   return 0f;
             }
         }
@@ -15404,6 +16633,7 @@ namespace RollOfTheScout
                     rec.Item1 = ModConfig.Langwang.GreenBerryItem.Value;
                     rec.Item2 = ModConfig.Langwang.PurpleBerryItem.Value;
                     return;
+                case ClassType.ChaosEnderman: rec.Item1 = ItemNames.WarpFungus; return;   // 传送（曲迁菇）
             }
         }
 
@@ -15661,6 +16891,81 @@ namespace RollOfTheScout
                     if (!string.IsNullOrEmpty(berry)) GiveProgrammerCopyItem(p, berry, "开挂·精品大果");
                     return;
                 }
+
+                // 混乱末影人·传送：自身存在负面状态 → 与随机一名其他存活玩家互换位置；否则获得 1 个曲迁菇
+                case ClassType.ChaosEnderman:
+                {
+                    if (HasAnyNegativeStatus(p, ChaosEndermanStatuses))
+                    {
+                        Character other = PickRandomOtherCharacter(p);
+                        if (other != null)
+                        {
+                            Vector3 mine = p.Center;
+                            Vector3 theirs = other.Center;
+                            other.photonView.RPC("WarpPlayerRPC", RpcTarget.All, mine, true);
+                            p.photonView.RPC("WarpPlayerRPC", RpcTarget.All, theirs, true);
+                            Plugin.Log.LogInfo($"[RollOfTheScout] 开挂·传送：{Nick(p)} 与 {Nick(other)} 互换位置。");
+                            return;
+                        }
+                    }
+                    GiveProgrammerCopyItem(p, ItemNames.WarpFungus, "开挂·传送");
+                    return;
+                }
+
+                // 石像鬼·破壳（石化 > 80 才触发）/ 守护（石化 ≥ 60 才触发）
+                case ClassType.Gargoyle:
+                {
+                    int petrify = HostApi.GetPetrify(p);
+                    if (rec.Effect == "守护")
+                    {
+                        if (petrify < 60) return;
+                        const float radius = 20f;
+                        int n = 0;
+                        foreach (var t in HostApi.GetCharactersInRadius(p.Center, radius))
+                        {
+                            if (t == null || t == p) continue;
+                            if (IsDead(t)) continue;
+                            HostApi.ApplyStatus(t, CharacterAfflictions.STATUSTYPE.Injury, -0.05f);
+                            ModeGrantInvincible(t, "开挂·守护");
+                            n++;
+                        }
+                        Plugin.Log.LogInfo($"[RollOfTheScout] 开挂·守护：{Nick(p)} 石化 {petrify}，为半径 {radius:0.#} 米内 {n} 名玩家 −损伤 + 无敌。");
+                        return;
+                    }
+
+                    if (petrify <= 80) return;
+                    HostApi.SetPetrify(p, 0);
+                    ModeGrantInvincible(p, "开挂·破壳");
+                    GrantSprint(p, "开挂·破壳", true);
+                    GrantInfiniteStamina(p, "开挂·破壳");
+                    foreach (var t in HostApi.GetCharactersInRadius(p.Center, 15f))
+                    {
+                        if (t == null || IsDead(t)) continue;
+                        HostApi.ApplyStatus(t, CharacterAfflictions.STATUSTYPE.Drowsy, -1f);
+                        HostApi.BoostExtraStamina(t, 0.20f);
+                    }
+                    Plugin.Log.LogInfo($"[RollOfTheScout] 开挂·破壳：{Nick(p)} 石化归零，自身无敌 / 加速 / 无限体力，周围 −困倦 +额外体力。");
+                    return;
+                }
+
+                // 捣蛋鬼·发糖：给 30m 内其他玩家各发 1 个随机糖果，每成功一人自身 +5 额外体力
+                case ClassType.Trickster:
+                {
+                    const float radius = 30f;
+                    int n = 0;
+                    foreach (var t in HostApi.GetCharactersInRadius(p.Center, radius))
+                    {
+                        if (t == null || t == p) continue;
+                        if (IsDead(t)) continue;
+                        string candy = PickTricksterCandy();
+                        if (string.IsNullOrEmpty(candy)) continue;
+                        if (!GiveProgrammerCopyItemTo(t, candy, "开挂·发糖")) continue;
+                        n++;
+                    }
+                    if (n > 0) HostApi.BoostExtraStamina(p, 0.05f * n);
+                    Plugin.Log.LogInfo($"[RollOfTheScout] 开挂·发糖：{Nick(p)} 向半径 {radius:0.#} 米内 {n} 名玩家发放糖果。");
+                    return;
+                }
             }
         }
 
@@ -15721,7 +17026,7 @@ namespace RollOfTheScout
         /// 混乱末影人·【混乱传送】/【末影】的周期驱动（每帧调用，内部按各玩家自己的计时器结算）。
         ///
         /// · 【混乱传送】每「混乱传送-检测间隔」秒：读取当前被检测状态，与上一次记录比较；
-        ///   有增加 → 与随机一名其他存活玩家互换位置；没有增加 → 获得 1 个曲迁菇。
+        ///   有变化（增加或减少）→ 与随机一名其他存活玩家互换位置；没有变化 → 获得 1 个曲迁菇。
         ///   被检测状态每「混乱传送-状态轮换间隔」秒从「状态池」中**随机抽取**一种（尽量不重复上一种）。
         /// · 【末影】每「末影-水体检测间隔」秒：处于水体（不含雪山 / 方山温泉）→ +损伤并传送到随机一名其他玩家处；
         ///   物品栏 + 背包中的曲迁菇总数超过阈值 → +困倦。
@@ -15792,17 +17097,18 @@ namespace RollOfTheScout
                         $"Chaos Enderman {ChaosDisplayName(character)} [Teleport] Checked status this round: {ChaosStatusNameEn(type)}\n"
                         + $"混沌末影人 {ChaosDisplayName(character)}【传送】本轮判定检测状态：{ChaosStatusNameZh(type)}");
                     float current = GetChaosStatusValue(character, type);
-                    bool increased = state.Baseline.TryGetValue(type, out float previous)
-                                     && current > previous + ChaosStatusEpsilon;
+                    // 触发条件：相比上一次检测「有变化」（增加或减少都算），而非只认增加。
+                    bool changed = state.Baseline.TryGetValue(type, out float previous)
+                                   && Mathf.Abs(current - previous) > ChaosStatusEpsilon;
 
                     // 记录当前所有被检测状态的值，供下一次（含轮换后的下一次）比较。
                     for (int i = 0; i < pool.Count; i++)
                         state.Baseline[pool[i]] = GetChaosStatusValue(character, pool[i]);
 
-                    if (increased)
+                    if (changed)
                     {
                         Plugin.Log.LogInfo(
-                            $"[RollOfTheScout] 混乱传送：{Nick(character)} 的 {type} 由 {previous:0.###} 上升到 {current:0.###}，触发位置互换。");
+                            $"[RollOfTheScout] 混乱传送：{Nick(character)} 的 {type} 由 {previous:0.###} 变化为 {current:0.###}，触发位置互换。");
                         ChaosSwapWithRandomPlayer(character);
                     }
                     else if (ModConfig.ChaosEnderman.TeleportGrantFungus.Value)

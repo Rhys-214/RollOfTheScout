@@ -1,4 +1,4 @@
-# Changelog · 更新日志
+﻿# Changelog · 更新日志
 
 ## 1.0.0
 
@@ -390,3 +390,66 @@
 - **新增** `PandoraModeBridge.SpawnScoutmaster` / `HostClassManager.ModeSpawnScoutmaster`：按指定目标与追击时长生成童军领队，并返回其 `PhotonView` 供附属模式随时让其逃离。该路径有意绕过主模组【众魂阻挠】的 4 名全场上限；主模组自身的残魂效果不变。
 - **新增** 存活状态显示通道（事件 197，Kind 11 / 12）与强制模式提示，供配套玩法 **潘多拉大乱斗** 使用。主模组客机模式与客机附属 1.0.8 均可显示 `Alive · 存活` / `Dead · 死亡` / `Error · 异常` 面板，以及中英双语的死亡 / 获胜提示。
 - **文档** 主模组 README 增加配套 **潘多拉大乱斗** 模式说明；随包职业介绍文档不变。
+
+
+## 1.2.0
+
+### English
+
+- **Changed** Reclass no longer sends a player back to a class they have already played this run and prefers classes never held this run (per run only, never across runs). If no eligible class remains or all are at their cap, the reclass does not happen and no charge is used. Infection reclass (Daihao / Qu / Langwang / Band) is unaffected.
+- **Fixed** Astronaut 【Space Food Safety】, Langwang 【Addiction】/【Fibrosis】 also triggered when **using** items; they now apply only to food.
+- **Changed** Langwang 【Addiction】's "no kingberry for 300 s" drowsiness penalty from every 5 s +5 to every 3 s +2.5.
+- **Fixed** Programmer 【Cheat】 could not copy Chaos Enderman / Gargoyle / Trickster; added 【Teleport】, 【Shell Break】/【Guardian】, 【Sugar】, and Scout 【Luggage】.
+- **Changed** 【Cheat】 item grants: empty slot first, otherwise spawn at the feet; backpacks do not overwrite an equipped backpack.
+- **New** Assassin 【Contract】/【Hidden Blade】: each level, bind a contract with the nearest player; staying close grants periodic mutual buffs, and their death brings a curse; an inventory full of weapons grants a periodic sprint.
+- **New** Pacifist 【Peace!】: kicking a **downed** player gives special healing; three consecutive kicks on the same player grant a sprint.
+- **New** Hamster 【Clear-Out Stop-Loss】: a heavy hit consumes a backpack item to cancel the damage.
+- **Changed** Firefighter **rework**: a teammate's faint auto-teleports you with invincibility; picking them up grants a large buff and another invincibility; carrying keeps reducing the carried player's debuffs; you periodically cleanse your own debuffs; a player's death brings a penalty.
+- **New** Narcissist: gaining sunscreen restores stamina plus warmth; finishing bottles builds **Refined** stacks and grants petrify, reset to 0 on death; every three bottles grants infinite stamina; eating some items gives special bonuses; a full **Refined** stack count triggers a special buff with periodic sprint and invincibility.
+- **Changed** LoneWolf: far from others you periodically gain extra stamina and build **LoneWolf** stacks; staying near others instantly consumes all stacks, giving nearby players extra stamina and drowsy relief (a special stack count also grants a sprint), and keeps adding drowsiness; no drowsiness near the peak campfire; at or above the special stack count, solo play gives periodic damage reduction.
+- **New** Gunner 【Fire Support】: players within 15 m (yourself included) launched by a scout cannon immediately gain a sprint (drowsiness cleared when it ends) and 2 balloons (force-removed after 10 s).
+- **New** Hidden Logistician & Cook bond (+50% weight, one boost per direction; applies to opening / mid-join / reclass).
+- **New** Targeted notices for Assassin 【Contract】 and LoneWolf 【Reunion】 (sent to the relevant players and the host).
+- **Changed** Chaos Enderman 【Teleport】 now triggers on any status **change** (increase or decrease).
+- **Changed** Astronaut 【NASA】 cobweb / flytrap extra value +2.5 → +20.
+- **Changed** Alchemist 【Equivalent Exchange】 tool pool: removed the anti-gravity cannon, added the Bugle and Ritual Dagger; the **alchemy** effects now trigger only on a real pickup, not when taking items out of a backpack.
+- **Changed** Trickster 【Trick】 can no longer transfer the Challenger's golden grapnel.
+- **Changed** Mage: 【Magic Scroll】 interval 180 → 150 s; 【Black Magic】 curse per scroll +5 → +2.5, 【Offering】 +5 → +7.5, 【Backlash】 +10 → +5.
+- **Changed** MasterChef 【Gas Poisoning】 every 3 → every 5 cooked items.
+- **New** Campfire exemption: during the first four levels, the Necromancer 【Undead】 human-poison effect and the Qu 【Blockchain】 spore area effect no longer apply within **50 m of the campfire**.
+- **New** Daihao 【Meme Pollution】: during the first four levels, the reclass does not trigger when the eater is within **30 m of the campfire**.
+- **New** Scout 【Crate Opening】: each crate opening restores 5 hunger and 5 injury.
+- **Changed** M 【Enjoy】 no-debuff penalty per tick −10 → −20 extra stamina.
+- **Fixed** LoneWolf 【Lone Trail】 campfire check now uses the current level's summit campfire (`MapHandler.CurrentCampfire`), fixing the stale reference after level transitions that made drowsiness still build near the campfire. Root cause: the old reference was captured by the `Campfire.Light_Rpc` patch and belonged to the campfire that was just lit and then unloaded with the previous scene.
+- **Changed** Config update logic: default values are now compared by **official release version** (e.g. 1.2.0 vs 1.1.2 or 1.1.1, never between the development batches inside one version). On update, only keys whose **default value changed between those two versions** are reset to the new default; all other keys keep the previous file's values (the whole config is no longer backed up and regenerated). Skipping intermediate versions is handled by comparing against the version the player actually had installed; previous defaults are tracked in a versioned `.defaults` snapshot next to the `.cfg`.
+- **Fixed** In-game class intro (keywords / summary) was out of sync with the class introduction document for several reworked classes. All **34 classes** are now synced verbatim with `ModClassIntroduction.md`, in both Chinese and English; the main mod and the client addon share the same text table.
+
+### 中文
+
+- **调整** 玩家转职时不再会转回**本局已成为过**的职业，而会优先转为**本局从未担任过**的职业（不跨局）。若已无可转职业或名额全满，本次不转职且不消耗次数。感染式改职（待皓/区/榔王/乐队成员）不受影响。
+- **修复** 太空人【太空食品安全】、榔王【上瘾】/【纤维化】在**使用**道具时也会触发；现在只对食物生效。
+- **调整** 榔王【上瘾】中「超过300秒未食用荔莓」的困倦惩罚频率由“每5秒+5困倦”修改为“每3秒+2.5困倦”。
+- **修复** 程序员【开挂】无法复制混乱末影人、石像鬼、捣蛋鬼的职业效果的问题；现已补齐混沌末影人【传送】、石像鬼【破壳】 / 【守护】、捣蛋鬼【发糖】，并新增童军【行李】。
+- **调整** 【开挂】获得物品：空物品栏优先，满则脚下生成；背包不会覆盖已装备背包。
+- **新增** 刺客【契约】/【藏刃】：每关与最近玩家结成**契约**，靠近获得周期相互增益、若其死亡则有诅咒惩罚；物品栏全为**武器**时，周期获得加速。
+- **新增** 和平主义者【和平！】：踢中**昏迷**玩家有特殊治疗；连续踢中同一人三次可送其一次加速。
+- **新增** 仓鼠【清仓止损】：受到重击时会消耗背包物品抵消伤害。
+- **调整** 救火队员**重做**：队友昏迷将自动传送并获得一次无敌，背起再获得一次大量增益与再一次无敌；背人时持续削减被背者负面状态；自身周期削减负面；有玩家死亡会获得惩罚。
+- **新增** 自恋狂：获得防晒时回体并附带温暖，用完防晒喷雾累积**精致**层数并获得石化，死亡则层数清零，每三瓶一次无限体力；食用部分物品有特殊加成；**精致**层数满时触发特殊增益，周期获得加速与无敌。
+- **调整** 独狼：远离他人时周期获得额外体力并累积**独狼**层数；靠近他人立即消耗全部层数，使附近玩家获得对应量额外体力与困倦降低（特殊层数及以上额外一次加速），并持续困倦；山顶营火附近不困倦；特殊层数及以上独行有周期减伤。
+- **新增** 炮手【火力】：自身15米内使用童子军大炮被发射的玩家（含自己）立即获得一次加速效果（结束清除困倦）并绑上2个气球（10秒后强制清除）。
+- **新增** 后勤&炊事员的隐藏羁绊（权重+50%，每方向只加成一次；开局/中途加入/转职均生效）。
+- **新增** 刺客【契约】与独狼【独狼归队】的定向提示（分别发给相关玩家与主机）。
+- **调整** 混乱末影人【传送】改为状态**有变化**（增加或减少）即触发。
+- **调整** 太空人【NASA】蛛网 / 捕蝇草的每次额外值 +2.5 → +20。
+- **调整** 炼金术士【等价交换】的**炼金**工具物品池删除反重力炮、新增喇叭与仪式匕首；**炼金**效果仅在真实拾取行为时触发，背包取物不再触发。
+- **调整** 捣蛋鬼【捣蛋】效果将无法转移挑战者的黄金抓钩。
+- **调整** 大法师：【魔法卷轴】发放间隔 180秒 → 150 秒；【黑魔法】每次诅咒 +5 → +2.5，子效果【献祭】每次诅咒 +5 → +7.5、【反噬】每次诅咒+10 → +5。
+- **调整** 特级厨师【煤气中毒】每 3 次 → 每 5 次 烤制触发。
+- **新增** 营火豁免：前四关内，死灵法师【亡灵】人类中毒效果与区【区块链】孢子范围效果在**营火50米内**不再生效。
+- **新增** 待皓【模因污染】：前四关内，食用者在**营火30米内**时不会触发转职效果。
+- **新增** 童军【开箱】：每次开箱-5饥饿、-5损伤。
+- **调整** M【享受】无负面惩罚每次 -10额外体力 → -20额外体力。
+- **修复** 独狼【独行长路】的篝火判定改用当前关卡山顶篝火（`MapHandler.CurrentCampfire`），修复换关后篝火引用失效、营火附近仍会增加困倦的问题。根因：旧引用由 `Campfire.Light_Rpc` 补丁记录的是「刚被点亮、随后随上一场景卸载」的篝火。
+- **调整** 配置更新逻辑：默认值比对改为按**正式发布版本号**（如 1.2.0 对比 1.1.2 / 1.1.1，而不是同一版本内的开发批次）。更新时仅将「两版之间默认值发生变化」的配置项强制重置为新默认值，其余配置项直接继承上一版数值（不再整份备份重建）。玩家跳过中间版本（如 1.1.1 直升 1.2.0）时，按玩家实际持有的版本比对；上一版默认值记录在 `.cfg` 旁带版本号的 `.defaults` 快照中。
+- **修复** 游戏内职业介绍文本（关键词 / 简介）在部分职业重做后未与职业介绍文档同步。现已按 `ModClassIntroduction.md` 逐条同步全部 **34 个职业**（中英双语）；主模组与客机附属模组使用同一份文案表。

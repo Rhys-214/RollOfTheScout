@@ -44,6 +44,15 @@ namespace RollOfTheScout
         /// </summary>
         private readonly Dictionary<ClassType, int> _countByType = new Dictionary<ClassType, int>();
 
+        /// <summary>
+        /// 稳定标识 → 本局「担任过」的职业集合。
+        /// 用途：转职时排除本局已经当过的职业，避免「多次转职最后又转回原来的职业」。
+        /// 只在 <see cref="Clear"/>（每局开始）时清空，因此**不会跨局生效**。
+        /// 记录点是 <see cref="SetEntry"/>，所以开局分配、转职、感染式强制改职都会入账。
+        /// </summary>
+        private readonly Dictionary<string, HashSet<ClassType>> _historyById
+            = new Dictionary<string, HashSet<ClassType>>();
+
         public int Count => _byId.Count;
 
         public void Clear()
@@ -53,6 +62,7 @@ namespace RollOfTheScout
             _classByView.Clear();
             _claimById.Clear();
             _countByType.Clear();
+            _historyById.Clear();
         }
 
         /// <summary>记账：把某个「稳定标识 → 职业」写入账本并同步维护职业人数索引。</summary>
@@ -64,7 +74,17 @@ namespace RollOfTheScout
 
             _byId[id] = type;
             if (type != ClassType.None)
+            {
                 _countByType[type] = (_countByType.TryGetValue(type, out int nc) ? nc : 0) + 1;
+
+                // 本局「担任过」的历史：开局分配 / 转职 / 感染强制改职都会走到这里
+                if (!_historyById.TryGetValue(id, out var played))
+                {
+                    played = new HashSet<ClassType>();
+                    _historyById[id] = played;
+                }
+                played.Add(type);
+            }
 
             _classByView.Clear();   // 职业已改写：让 GetClass 缓存整体失效，下次按新值重算
         }
@@ -429,11 +449,14 @@ namespace RollOfTheScout
             if (string.IsNullOrEmpty(id)) return false;
             if (!_byId.TryGetValue(id, out oldType)) return false; // 当前无职业 → 不转职
 
-            // 候选：已启用、非当前职业、且名额未占满
+            // 候选：已启用、非当前职业、**本局未担任过**、且名额未占满
+            // （「本局未担任过」只在 TryReassign 生效；感染式强制改职走 ForceAssign，不受此限制）
+            _historyById.TryGetValue(id, out var played);
             var pool = new List<ClassType>();
             foreach (var t in GetEnabledClasses())
             {
                 if (t == oldType) continue;
+                if (played != null && played.Contains(t)) continue;   // 本局已经当过 → 排除
                 if (IsCapped(t, CountOf(t))) continue;
                 pool.Add(t);
             }
@@ -586,17 +609,46 @@ namespace RollOfTheScout
         private ClassType WeightedPick(List<ClassType> pool)
         {
             int total = 0;
-            foreach (var t in pool) total += WeightOf(t);
+            foreach (var t in pool) total += EffectiveWeight(t);
             if (total <= 0) return pool[Random.Range(0, pool.Count)];
 
             int roll = Random.Range(0, total);
             int acc = 0;
             foreach (var t in pool)
             {
-                acc += WeightOf(t);
+                acc += EffectiveWeight(t);
                 if (roll < acc) return t;
             }
             return pool[pool.Count - 1];
+        }
+
+        /// <summary>
+        /// 参与抽取的实际权重：在职业基础权重上叠加「后勤 ↔ 炊事员」隐藏羁绊。
+        ///
+        /// 规则（已确认）：
+        /// · 本局已有至少 1 名后勤 → 所有后续「炊事员」候选权重 ×(1 + 提升)；
+        /// · 本局已有至少 1 名炊事员 → 所有后续「后勤」候选权重 ×(1 + 提升)；
+        /// · 每个方向只加成一次，不随同职业人数继续叠加；
+        /// · 该函数同时供开局 / 中途加入（<see cref="Assign"/>）与转职（<see cref="TryReassign"/>）使用。
+        ///
+        /// 注：仅在「随机分配职业」模式（<c>WeightedPick</c>）下生效；
+        /// 非随机模式走 <see cref="PickInOrder"/>，本就不看权重。
+        /// </summary>
+        private int EffectiveWeight(ClassType type)
+        {
+            int weight = WeightOf(type);
+            if (weight <= 0) return 0;
+
+            if (!ModConfig.General.LogisticianCookBond.Value) return weight;
+            float boost = ModConfig.General.LogisticianCookBondBoost.Value;
+            if (boost <= 0f) return weight;
+
+            bool bonded =
+                (type == ClassType.Cook && CountOf(ClassType.Logistician) > 0) ||
+                (type == ClassType.Logistician && CountOf(ClassType.Cook) > 0);
+            if (!bonded) return weight;
+
+            return Mathf.Max(1, Mathf.RoundToInt(weight * (1f + boost)));
         }
 
         private static int WeightOf(ClassType type)

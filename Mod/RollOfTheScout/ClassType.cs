@@ -14,8 +14,8 @@ namespace RollOfTheScout
         Assassin = 5,     // 刺客
         Pandora = 6,      // 潘多拉之子
         Necromancer = 7,  // 死灵法师
-        M = 8,            // M（享受）
-        Savage = 9,       // 野人（自然韧性 / 野性未泯 / 不拿拿 / 知识污染）
+        Savage = 8,       // 野人（自然韧性 / 野性未泯 / 不拿拿 / 知识污染）
+        M = 9,            // M（享受）
         Scout = 10,       // 童军（集体）
         StandardBearer = 11, // 旗手（执旗）
         Dancer = 12,      // 舞王（舞动青春 / 全场欢呼 / 狂热舞者）
